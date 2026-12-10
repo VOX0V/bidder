@@ -1,0 +1,8 @@
+# Ne jamais versionner les fichiers de bid ni les données
+*.bbv
+*.BBV
+*.bbv.*
+data/
+*.db
+__pycache__/
+*.pyc

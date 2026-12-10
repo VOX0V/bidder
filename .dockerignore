@@ -1,0 +1,7 @@
+*.bbv
+*.BBV
+data/
+.git
+.github
+*.db
+__pycache__/

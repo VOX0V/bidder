@@ -1,0 +1,10 @@
+# Déploiement : remplacez TON_COMPTE_GITHUB par votre nom d'utilisateur ou organisation GitHub.
+services:
+  bidder:
+    image: ghcr.io/TON_COMPTE_GITHUB/bidder:latest
+    container_name: bidder
+    restart: unless-stopped
+    ports:
+      - "8054:8000"
+    volumes:
+      - ./data:/data

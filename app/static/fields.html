@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>bidder : champs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Champs importés<small id="ver"></small></h1>
+  <span class="grow">Choisissez, renommez et ordonnez les champs de chaque table.</span>
+  <a class="link" href="/">Retour aux données</a>
+</header>
+<main class="fields">
+  <div>
+    <div class="bar">
+      <button class="primary" id="save">Enregistrer</button>
+      <button id="reset">Rétablir les valeurs par défaut</button>
+      <span id="status" role="status"></span>
+    </div>
+    <textarea id="yaml" spellcheck="false" aria-label="Configuration YAML"></textarea>
+    <div id="errors" class="errors" hidden></div>
+  </div>
+  <aside id="catalog" aria-label="Champs disponibles"></aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const KIND = { text: "texte", int: "nombre", duration: "durée", bool: "oui/non" };
+const LABELS = { pairings: "Rotations", legs: "Segments", duties: "Périodes de service" };
+function showErrors(list) {
+  const box = $("errors");
+  if (!list || !list.length) { box.hidden = true; return; }
+  const ul = document.createElement("ul");
+  list.forEach((m) => { const li = document.createElement("li"); li.textContent = m; ul.appendChild(li); });
+  box.replaceChildren(ul); box.hidden = false;
+}
+async function load() {
+  $("yaml").value = await (await fetch("/api/config/yaml")).text();
+  const info = await (await fetch("/api/info")).json(); $("ver").textContent = "v" + info.version;
+  const cat = await (await fetch("/api/catalog")).json();
+  $("catalog").replaceChildren(...Object.entries(cat).map(([t, fields]) => {
+    const s = document.createElement("section");
+    const h = document.createElement("h2"); h.textContent = `${LABELS[t]} (${t})`; s.appendChild(h);
+    const tb = document.createElement("table");
+    fields.forEach((f) => {
+      const tr = tb.insertRow();
+      tr.insertCell().textContent = f.field;
+      tr.insertCell().textContent = f.label;
+      const k = tr.insertCell(); k.className = "m"; k.textContent = KIND[f.kind] + (f.computed ? ", calculé" : "");
+    });
+    s.appendChild(tb); return s;
+  }));
+}
+$("save").onclick = async () => {
+  const r = await fetch("/api/config/yaml", { method: "PUT", body: $("yaml").value });
+  if (r.ok) { showErrors([]); $("status").className = "ok"; $("status").textContent = "Enregistré. Réimportez le .bbv pour appliquer les changements de champs importés."; }
+  else { const d = (await r.json()).detail; showErrors(Array.isArray(d) ? d : [String(d)]); $("status").className = ""; $("status").textContent = "Enregistrement refusé"; }
+};
+$("reset").onclick = async () => {
+  if (!confirm("Rétablir la configuration par défaut ? Vos modifications seront perdues.")) return;
+  await fetch("/api/config/reset", { method: "POST" }); showErrors([]); $("status").textContent = "Valeurs par défaut rétablies"; await load();
+};
+$("yaml").addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  e.preventDefault(); const t = e.target, s = t.selectionStart;
+  t.value = t.value.slice(0, s) + "  " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 2;
+});
+load();
+</script>
+</body>
+</html>
