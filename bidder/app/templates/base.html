@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<title>{% block title %}bidder{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabulator/tabulator.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <nav>
+    <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="24" height="24"><span>bidder</span>{% if g.user %}<small>v{{ config.APP_VERSION }}</small>{% endif %}</a>
+    {% if g.user %}
+    <a href="{{ url_for('main.home') }}"{% if request.endpoint == 'main.home' %} aria-current="page"{% endif %}>Data</a>
+    <a href="{{ url_for('main.selection_page') }}"{% if request.endpoint == 'main.selection_page' %} aria-current="page"{% endif %}>Selection</a>
+    {% if g.role == 'admin' %}<a href="{{ url_for('admin.index') }}">Admin</a><a href="{{ url_for('accounts.list_view') }}">Accounts</a><a href="{{ url_for('security.index') }}">Security</a>{% endif %}
+    {% endif %}
+  </nav>
+  <nav>
+    {% if g.user %}
+    <a href="{{ url_for('accounts.me') }}">{{ g.username }}{% if g.role == 'admin' %} (admin){% endif %}</a>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linklike" type="submit">Sign out</button></form>
+    {% endif %}
+  </nav>
+</header>
+<main>
+{% for message in get_flashed_messages() %}<div class="flash">{{ message }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}" nonce="{{ csp_nonce }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

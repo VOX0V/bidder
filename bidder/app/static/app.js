@@ -1,0 +1,25 @@
+(function () {
+  "use strict";
+  document.addEventListener("submit", function (event) {
+    var message = event.target.getAttribute("data-confirm") ||
+      (event.submitter && event.submitter.getAttribute("data-confirm"));
+    if (message && !window.confirm(message)) event.preventDefault();
+  });
+  window.bidder = {
+    csrf: function () {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.content : "";
+    },
+    send: function (url, body) {
+      return fetch(url, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": window.bidder.csrf() },
+        body: JSON.stringify(body || {})
+      });
+    },
+    minutes: function (value) {
+      if (value == null) return "";
+      return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+    }
+  };
+})();

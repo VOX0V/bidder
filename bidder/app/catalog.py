@@ -1,0 +1,168 @@
+"""Catalog of the importable fields and the shared YAML configuration (appdata/fields.yml).
+
+The data tab is a flat table with one row per leg. Every row carries the data of its trip, its day and its
+duty period. The YAML file chooses which of these fields are imported and shown, their display names and their order.
+Internal columns used by the filters and the selection panel are always stored (see bids.py).
+"""
+import json
+import os
+from pathlib import Path
+
+import yaml
+from flask import current_app
+
+MAX_YAML_BYTES = 256 * 1024
+
+# (field, default label, kind, note) ; kinds: text, longtext, int, duration (minutes), bool
+CATALOG = [
+    ("trip_id", "Trip", "text", ""),
+    ("trip_start", "Start date", "text", ""),
+    ("trip_end", "End date", "text", ""),
+    ("trip_dow", "Weekday", "text", ""),
+    ("trip_kind", "Type", "text", ""),
+    ("trip_crew", "Crew", "text", ""),
+    ("trip_report", "Trip report", "text", ""),
+    ("trip_days", "Days", "int", "calculated"),
+    ("trip_legs", "Legs", "int", "calculated"),
+    ("trip_route", "Route", "text", "calculated"),
+    ("trip_block", "Trip block", "duration", ""),
+    ("trip_credit", "Trip credit", "duration", ""),
+    ("trip_tafb", "TAFB", "duration", ""),
+    ("trip_fat", "FAT units", "duration", ""),
+    ("trip_duty", "Trip duty", "duration", ""),
+    ("trip_longest_break", "Longest break (min)", "int", ""),
+    ("trip_usa", "USA segment", "bool", ""),
+    ("trip_notes", "Notes", "text", ""),
+    ("trip_dow_flags", "Operating days", "text", "seven Y/N flags (day order not verified)"),
+    ("day_number", "Day", "int", ""),
+    ("day_block", "Day block", "duration", ""),
+    ("day_credit", "Day credit", "duration", ""),
+    ("day_value_3", "Day value 3", "duration", "third value of the day totals; meaning not identified"),
+    ("day_duty", "Day duty", "duration", ""),
+    ("day_layover_airport", "Layover airport", "text", "from the LO- marker"),
+    ("day_layover_time", "Layover time", "duration", "from the LO- marker"),
+    ("day_hotel", "Crew on duty / hotel", "text", "from the CREW ON DUTY line"),
+    ("duty_report", "Duty report", "text", ""),
+    ("duty_end", "Duty end", "text", ""),
+    ("duty_info", "Duty info", "text", "text after the duty end time"),
+    ("leg_seq", "Leg", "int", "calculated"),
+    ("leg_flight", "Flight", "text", ""),
+    ("leg_deadhead", "Deadhead", "bool", ""),
+    ("leg_from", "From", "text", ""),
+    ("leg_to", "To", "text", ""),
+    ("leg_dep", "Departure", "text", ""),
+    ("leg_arr", "Arrival", "text", ""),
+    ("leg_block", "Leg block", "duration", ""),
+    ("leg_text", "Leg text", "text", "the original leg line"),
+    ("trip_text", "Trip text", "longtext", "the original trip text"),
+]
+KNOWN = {k: (label, kind, note) for k, label, kind, note in CATALOG}
+
+HEADER = """# bidder: fields imported and shown in the data tab (one row per leg).
+#
+# fields: an ordered list. Each item has:
+#   field : identifier of the field (full list on this page, under "Available fields")
+#   label : display name in the table (optional)
+#
+# The list order is the column order.
+# A field that is not in the list is not imported: after adding a field, import the .bbv file again to fill it.
+"""
+
+
+def default_yaml():
+    out = [HEADER, "fields:"]
+    for key, label, _kind, _note in CATALOG:
+        out.append(f"  - field: {key}")
+        out.append(f"    label: {json.dumps(label, ensure_ascii=False)}")
+    out.append("")
+    return "\n".join(out)
+
+
+def _default_cfg():
+    return [dict(field=k, label=l, kind=kd) for k, l, kd, _ in CATALOG]
+
+
+def _check_no_anchors(text):
+    for event in yaml.parse(text):
+        if getattr(event, "anchor", None):
+            raise ValueError("YAML anchors and aliases are not allowed.")
+
+
+def parse_config(text):
+    """Return (configuration, errors)."""
+    if len(text.encode("utf-8")) > MAX_YAML_BYTES:
+        return None, [f"The file is too large (limit {MAX_YAML_BYTES // 1024} KB)."]
+    try:
+        _check_no_anchors(text)
+        data = yaml.safe_load(text) if text.strip() else {}
+    except (yaml.YAMLError, ValueError) as exc:
+        return None, [f"Invalid YAML: {exc}"]
+    if data is None:
+        data = {}
+    if not isinstance(data, dict) or set(data) - {"fields"}:
+        return None, ["The root must be a mapping with a single key: fields."]
+    items = data.get("fields")
+    if items is None:
+        return _default_cfg(), []
+    if not isinstance(items, list) or not items:
+        return None, ["fields: a list of at least one field is expected."]
+    errors, seen, out = [], set(), []
+    for i, item in enumerate(items, 1):
+        if isinstance(item, str):
+            key, label = item, None
+        elif isinstance(item, dict):
+            extra = set(item) - {"field", "label"}
+            if extra:
+                errors.append(f"#{i}: unknown keys {sorted(extra)} (expected: field, label).")
+                continue
+            key, label = item.get("field"), item.get("label")
+        else:
+            errors.append(f"#{i}: invalid item.")
+            continue
+        if key not in KNOWN:
+            errors.append(f"#{i}: unknown field '{key}'.")
+            continue
+        if key in seen:
+            errors.append(f"#{i}: field '{key}' appears twice.")
+            continue
+        seen.add(key)
+        label = str(label).strip()[:80] if label is not None else ""
+        out.append(dict(field=key, label=label or KNOWN[key][0], kind=KNOWN[key][1]))
+    return (None, errors) if errors else (out, [])
+
+
+def config_path():
+    return Path(current_app.config["APPDATA_DIR"]) / "fields.yml"
+
+
+def read_yaml_text():
+    try:
+        return config_path().read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return default_yaml()
+
+
+def write_yaml_text(text):
+    path = config_path()
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def ensure_config():
+    if not config_path().exists():
+        write_yaml_text(default_yaml())
+
+
+def load_config():
+    """Return (list of fields, error message or None). An invalid file falls back to the defaults."""
+    cfg, errors = parse_config(read_yaml_text())
+    if errors:
+        return _default_cfg(), " ".join(errors)
+    return cfg, None

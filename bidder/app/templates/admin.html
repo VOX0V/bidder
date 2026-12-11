@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Admin · bidder{% endblock %}
+{% block content %}
+<h2>Administration</h2>
+<div class="card"><h3>Import a .bbv file</h3>
+<p class="muted">Replaces the shared data ({{ rows }} rows now). Users' saved selections are kept.</p>
+<form method="post" action="{{ url_for('admin.import_file') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="file">File</label><input id="file" type="file" name="file" accept=".bbv" required></div><button class="btn">Import</button></form></div>
+<div class="card"><h3>Fields</h3><p class="muted">Choose, rename and order the imported fields (YAML).</p>
+<a class="btn secondary" href="{{ url_for('admin.fields') }}">Edit fields</a></div>
+<div class="card"><h3>Purge the data</h3>
+<p class="muted">Deletes every imported row. The upload history and users' saved selections are kept. You may be asked to confirm your password.</p>
+<form method="post" action="{{ url_for('admin.purge') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="confirm">Type CLEAR to confirm</label><input id="confirm" name="confirm" autocomplete="off" required></div>
+<button class="btn danger" data-confirm="Purge all imported data?">Purge</button></form></div>
+<div class="card"><h3>Recent uploads</h3><div class="table-wrap"><table class="data"><thead><tr><th>Date (UTC)</th><th>File</th><th>By</th><th class="num">Trips</th><th class="num">Rows</th></tr></thead><tbody>
+{% for u in uploads %}<tr><td>{{ u.uploaded_at }}</td><td>{{ u.filename }}</td><td>{{ u.username }}</td><td class="num">{{ u.trips }}</td><td class="num">{{ u.rows }}</td></tr>
+{% else %}<tr><td colspan="5">No upload yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

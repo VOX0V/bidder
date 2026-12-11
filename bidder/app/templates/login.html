@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Sign in · bidder{% endblock %}
+{% block content %}<div class="card" style="max-width:420px;margin:40px auto"><h2>Sign in</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="username">Username</label><input id="username" name="username" required maxlength="64" autocomplete="username" autofocus></div>
+<div class="field"><label for="password">Password</label><input id="password" type="password" name="password" required autocomplete="current-password"></div>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<button class="btn">Sign in</button></form></div>{% endblock %}

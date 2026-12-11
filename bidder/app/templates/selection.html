@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Selection · bidder{% endblock %}
+{% block content %}
+<div class="page-head"><h2>My selection</h2><button id="export" class="btn secondary" type="button" disabled>Export CSV</button></div>
+<p id="msg" role="status" class="muted"></p>
+<div class="card"><div class="totals">
+  <div><span>Trips</span><strong id="t-count">0</strong></div><div><span>Total credit</span><strong id="t-credit">0:00</strong></div>
+  <div><span>Total block</span><strong id="t-block">0:00</strong></div><div><span>Total duty</span><strong id="t-duty">0:00</strong></div></div></div>
+<div class="card"><div class="table-wrap"><table class="data"><thead><tr><th>Trip</th><th>Dates</th><th>Weekday</th><th class="num">Days</th><th class="num">Credit</th><th class="num">Block</th><th class="num">Duty</th><th>Destinations</th><th>Layover</th><th>USA</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div id="missing" class="card" hidden><h3>Saved trips not in the current data</h3>
+<p class="muted">They are kept and will show again if a later import contains them.</p>
+<div class="table-wrap"><table class="data"><tbody id="missing-rows"></tbody></table></div></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='selection.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}

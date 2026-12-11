@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}Data · bidder{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="filters">
+    <div class="field"><label for="f-credit">Min credit (hours)</label><input id="f-credit" type="number" min="0" step="0.5"></div>
+    <div class="field"><label for="f-duty">Max duty (hours)</label><input id="f-duty" type="number" min="0" step="0.5"></div>
+    <div class="field"><label for="f-dest">Destination (airport)</label><input id="f-dest" maxlength="3" placeholder="YVR"></div>
+    <div class="field"><label for="f-min-days">Min days</label><input id="f-min-days" type="number" min="1"></div>
+    <div class="field"><label for="f-max-days">Max days</label><input id="f-max-days" type="number" min="1"></div>
+    <div class="field"><label for="f-dow">Weekday</label><select id="f-dow"><option value="">Any</option></select></div>
+    <div class="field"><label class="inline"><input id="f-layover" type="checkbox"> Layover only</label></div>
+    <div class="field"><label class="inline"><input id="f-usa" type="checkbox"> USA only</label></div>
+    <div class="field"><button id="f-clear" class="btn secondary" type="button">Clear filters</button></div>
+  </div>
+</div>
+<div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span>
+  <span><a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
+<p id="msg" role="status" class="muted"></p>
+<div id="grid"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/tabulator/tabulator.min.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='data.js') }}" nonce="{{ csp_nonce }}"></script>
+{% endblock %}

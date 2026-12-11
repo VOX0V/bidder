@@ -1,0 +1,73 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+jobs:
+  guard-bbv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Refuse any .bbv file in the repository
+        run: |
+          if git ls-files | grep -iE '\.bbv$'; then
+            echo "A .bbv file is tracked by git: build cancelled."
+            exit 1
+          fi
+
+  # Dependency audit: reports known vulnerabilities but does not block publishing the image
+  # (an advisory published tomorrow must not turn the pipeline red when no code changed).
+  dependency-audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r bidder/requirements.txt --strict
+
+  build-and-push:
+    needs: guard-bbv
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        run: echo "value=$(cat bidder/VERSION)" >> "$GITHUB_OUTPUT"
+      # Publishing happens only on a push to main (never from a pull request).
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=raw,value=${{ steps.version.outputs.value }}
+            type=sha
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./bidder
+          file: ./bidder/Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

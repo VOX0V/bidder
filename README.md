@@ -1,33 +1,63 @@
-# bidder 0.1
+# bidder 0.2
 
-Micro-application : importe un fichier BBView (`.bbv`) dans SQLite et l'affiche dans Tabulator.
+Web application that imports a BBView `.bbv` bid file into a shared database and shows it in a single table
+(one row per leg), with trip filters and a per-user trip selection panel.
 
-- Rotations, segments et périodes de service
-- Champs importés, noms et ordre des colonnes éditables en YAML sur la page `/fields`
-- Bouton pour purger les données
-- Aucune donnée n'est incluse dans l'application ni dans l'image : les fichiers `.bbv` sont exclus de git et de l'image Docker
+- **Data tab**: one row per leg; every row carries its trip, day and duty-period data. Filters: minimum credit, maximum duty,
+  destination, number of days, weekday, layover only, USA only. Click the star to add a trip to your selection.
+- **Selection tab**: your saved trips with total credit, block and duty, and a CSV export. Selections are stored per user
+  (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
+- **Administration** (admins only): import a `.bbv`, purge the data, edit the imported fields (YAML: choose, rename, order).
+- **Accounts**: login, roles (admin/user), account management and security log, following the Logger 0.5.1 security model.
+- **Status API**: `GET /api/status` on a separate port (disabled by default).
 
-## Publier sur GitHub
+The `.bbv` file is never part of the application, the repository or the image: you import it yourself from the Admin page.
+
+## Ports
+
+| Host port | Service |
+|-----------|---------|
+| 8054 | the application |
+| 8055 | status API (`STATUS_API=true`); never route it through a reverse proxy or tunnel |
+
+## Deploy
+
+1. Copy `.env.example` to `.env` and fill it in (see the comments in the file). For plain HTTP on a local network
+   (`http://IP:8054`) set `COOKIE_SECURE=0`.
+2. In `docker-compose.yml`, replace `YOUR_GITHUB_USER` with your GitHub user or organisation (lowercase).
+3. Create the first administrator: set `ADMIN_PASSWORD` in `.env`, or run
+   `docker compose run --rm bidder python manage.py init-admin`.
+4. `docker compose pull && docker compose up -d`, then open `http://SERVER-IP:8054`.
+
+If the repository is private, sign in to the registry first: `docker login ghcr.io` (token with the `read:packages` scope).
+
+## Publish on GitHub
 
     git init -b main
     git add .
-    git status        # vérifiez qu'aucun .bbv n'apparaît
-    git commit -m "bidder 0.1"
-    git remote add origin git@github.com:TON_COMPTE_GITHUB/bidder.git
+    git status        # check that no .bbv file appears
+    git commit -m "bidder 0.2"
+    git remote add origin git@github.com:YOUR_GITHUB_USER/bidder.git
     git push -u origin main
-    git tag v0.1 && git push origin v0.1
 
-La GitHub Action construit l'image et la publie sur GHCR :
-- push sur `main` : `ghcr.io/TON_COMPTE_GITHUB/bidder:latest`
-- tag `v0.1` : `ghcr.io/TON_COMPTE_GITHUB/bidder:0.1`
+The `CI` workflow refuses to run if a `.bbv` file is tracked by git, then builds the image and publishes it to GHCR
+on every push to `main` (tags: `latest`, the version in `bidder/VERSION`, and the commit SHA). The image is built for amd64 only.
 
-Elle refuse de construire si un fichier `.bbv` est suivi par git.
+## Field configuration
 
-## Déployer
+Admin > Edit fields. `fields:` is an ordered list of `field` / `label` items. A field that is not listed is not imported:
+after adding one, import the `.bbv` file again. Internal columns used by the filters and the selection panel are always stored.
 
-Dans `docker-compose.yml`, remplacez `TON_COMPTE_GITHUB`, puis :
+## Command line
 
-    docker compose pull && docker compose up -d
+    docker compose exec bidder python manage.py list-users
+    docker compose exec bidder python manage.py reset-password <username>
 
-L'application répond sur le port 8054. Les données (`bidder.db`) et la configuration (`fields.yml`) sont dans `./data`.
-Si le dépôt est privé, connectez-vous d'abord : `docker login ghcr.io` (jeton avec la portée `read:packages`).
+See `bidder/manage.py` for all commands.
+
+## Notes
+
+- Layover (filter): a trip with a `LO-` marker, a `CREW ON DUTY` line or text after the duty end time.
+- Day totals: "Day block", "Day credit" and "Day duty" match the trip totals on the trips checked; the third value
+  ("Day value 3") is exposed as found, its meaning is not identified.
+- No automated tests are included in this version.

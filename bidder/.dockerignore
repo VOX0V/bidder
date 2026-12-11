@@ -1,0 +1,9 @@
+*.bbv
+*.BBV
+.env
+appdata/
+users/
+*.db
+__pycache__/
+.git
+.github

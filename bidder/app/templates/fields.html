@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Fields · bidder{% endblock %}
+{% block content %}
+<div class="page-head"><h2>Fields (YAML)</h2><a class="btn secondary" href="{{ url_for('admin.index') }}">Back to admin</a></div>
+<div class="card"><form method="post" action="{{ url_for('admin.fields') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="yaml">fields.yml</label><textarea id="yaml" name="yaml" class="code" spellcheck="false">{{ yaml_text }}</textarea></div>
+<button class="btn">Save</button></form>
+<form method="post" action="{{ url_for('admin.fields_reset') }}" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="btn secondary" data-confirm="Restore the default configuration? Your changes will be lost.">Restore defaults</button></form></div>
+<div class="card"><h3>Available fields</h3><div class="table-wrap"><table class="data"><thead><tr><th>Field</th><th>Default label</th><th>Type</th><th>Note</th></tr></thead><tbody>
+{% for key, label, kind, note in catalog %}<tr><td>{{ key }}</td><td>{{ label }}</td><td>{{ kind }}</td><td>{{ note }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

@@ -1,10 +1,27 @@
-# Déploiement : remplacez TON_COMPTE_GITHUB par votre nom d'utilisateur ou organisation GitHub.
 services:
   bidder:
-    image: ghcr.io/TON_COMPTE_GITHUB/bidder:latest
+    # Image published by the GitHub Action. Replace YOUR_GITHUB_USER with your GitHub user or organisation (lowercase).
+    image: ghcr.io/YOUR_GITHUB_USER/bidder:latest
+    # build:                  # use this instead of "image" to build locally
+    #   context: ./bidder
     container_name: bidder
     restart: unless-stopped
+    env_file:
+      - .env
     ports:
-      - "8054:8000"
+      - "8054:8000"      # the application (this is the port a reverse proxy / tunnel must target)
+      - "8055:8001"      # status API (STATUS_API=true in .env): never route it through the proxy / tunnel
     volumes:
-      - ./data:/data
+      - bidder_appdata:/app/appdata
+      - bidder_users:/app/users
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:             # the entrypoint's: fix the volume ownership, then drop root
+      - CHOWN
+      - SETUID
+      - SETGID
+volumes:
+  bidder_appdata:
+  bidder_users:
