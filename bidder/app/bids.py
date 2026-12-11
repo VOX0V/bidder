@@ -169,3 +169,72 @@ def row_count():
         return conn.execute("SELECT COUNT(*) FROM bid_rows").fetchone()[0]
     finally:
         conn.close()
+
+
+def _fmt(value, kind):
+    """Display text of a stored value."""
+    if value is None or value == "":
+        return ""
+    if kind == "duration":
+        return f"{value // 60}:{value % 60:02d}"
+    if kind == "bool":
+        return "\u2713" if value else ""
+    return str(value)
+
+
+def monthly_payload():
+    """One entry per trip for the monthly table. The band text follows monthly.band in fields.yml."""
+    monthly, error = catalog.load_monthly()
+    band = list(dict.fromkeys(monthly["band"]))                     # validated against the catalog: safe in SQL
+    cols = ", ".join(["trip_key", "t_id", "t_start", "t_end", "t_dow", "t_days", "t_credit_min", "t_duty_min",
+                      "t_airports", "t_layover", "t_usa"] + band)
+    conn = bid_connect()
+    try:
+        rows = conn.execute(f"SELECT {cols} FROM bid_rows WHERE id IN (SELECT MIN(id) FROM bid_rows GROUP BY trip_key) "
+                            "ORDER BY id").fetchall()
+        last = conn.execute("SELECT filename, uploaded_at FROM uploads ORDER BY id DESC LIMIT 1").fetchone()
+    finally:
+        conn.close()
+    trips = []
+    for r in rows:
+        parts = [_fmt(r[f], catalog.KNOWN[f][1]) for f in monthly["band"]]
+        trip = {k: r[k] for k in ("trip_key", "t_id", "t_start", "t_end", "t_dow", "t_days", "t_credit_min",
+                                  "t_duty_min", "t_airports", "t_layover", "t_usa")}
+        trip["label"] = " ".join(x for x in parts if x) or r["t_id"] or ""
+        trips.append(trip)
+    return {"trips": trips, "details": monthly["details"], "config_error": error,
+            "last_upload": dict(last) if last else None}
+
+
+TRIP_FIELDS = [k for k, _l, _kind, _n in catalog.CATALOG if k.startswith("trip_") and k != "trip_text"]
+LEG_FIELDS = ["day_number", "leg_flight", "leg_deadhead", "leg_from", "leg_to", "leg_dep", "leg_arr", "leg_block"]
+
+
+def trip_detail(trip_key):
+    """Summary, legs and original text of one trip, for the popup of the monthly table. None if unknown."""
+    cfg, _error = catalog.load_config()
+    labels = {f["field"]: f["label"] for f in cfg}
+    cols = ", ".join(["t_id", "t_start"] + TRIP_FIELDS + LEG_FIELDS + ["trip_text"])
+    conn = bid_connect()
+    try:
+        rows = conn.execute(f"SELECT {cols} FROM bid_rows WHERE trip_key=? ORDER BY id", (trip_key,)).fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        return None
+    first = rows[0]
+    summary = []
+    for key in TRIP_FIELDS:
+        text = _fmt(first[key], catalog.KNOWN[key][1])
+        if text:
+            summary.append({"label": labels.get(key, catalog.KNOWN[key][0]), "value": text})
+    legs = [[_fmt(r[k], catalog.KNOWN[k][1]) for k in LEG_FIELDS] for r in rows if any(_fmt(r[k], "text") for k in LEG_FIELDS)]
+    used = [i for i, k in enumerate(LEG_FIELDS) if any(row[i] for row in legs)]
+    return {"title": " \u00b7 ".join(x for x in (first["t_id"], first["t_start"]) if x),
+            "summary": summary,
+            "columns": [labels.get(LEG_FIELDS[i], catalog.KNOWN[LEG_FIELDS[i]][0]) for i in used],
+            "legs": [[row[i] for i in used] for row in legs],
+            "text": _CTRL_KEEP_NL.sub(" ", first["trip_text"] or "")}
+
+
+_CTRL_KEEP_NL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")

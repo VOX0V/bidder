@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, render_template, request
 
 from . import bids, userdata
 from .auth import login_required
+from .userdata import KEY_RE
 
 main_bp = Blueprint("main", __name__)
 
@@ -10,7 +11,33 @@ main_bp = Blueprint("main", __name__)
 @main_bp.route("/")
 @login_required
 def home():
+    return render_template("monthly.html")
+
+
+@main_bp.route("/data")
+@login_required
+def data_page():
     return render_template("data.html")
+
+
+@main_bp.route("/api/monthly")
+@login_required
+def api_monthly():
+    payload = bids.monthly_payload()
+    payload["selected"] = userdata.selected_keys()
+    return jsonify(payload)
+
+
+@main_bp.route("/api/trip")
+@login_required
+def api_trip():
+    key = request.args.get("key", "")
+    if not KEY_RE.fullmatch(key):
+        return jsonify({"error": "Invalid trip key."}), 400
+    detail = bids.trip_detail(key)
+    if detail is None:
+        return jsonify({"error": "Trip not found."}), 404
+    return jsonify(detail)
 
 
 @main_bp.route("/selection")

@@ -1,0 +1,248 @@
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
+  var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var trips = [], selected = new Set(), axis = null, openKey = null, lastFocus = null;
+
+  function dayNumber(text) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
+    if (!m) return null;
+    var month = Number(m[2]), day = Number(m[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return Math.floor(Date.UTC(Number(m[1]), month - 1, day) / 86400000);
+  }
+
+  function dateOf(n) { return new Date(n * 86400000); }
+
+  function two(n) { return String(n).padStart(2, "0"); }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  /* ---- filters (same rules as before, now applied to the monthly table) ---- */
+
+  function num(id) {
+    var v = $(id).value.trim();
+    if (v === "") return null;
+    var n = Number(v);
+    return isNaN(n) ? null : n;
+  }
+
+  function tripFilter(d) {
+    var minCredit = num("f-credit"), maxDuty = num("f-duty"), minDays = num("f-min-days"), maxDays = num("f-max-days");
+    if (minCredit != null && (d.t_credit_min == null || d.t_credit_min < minCredit * 60)) return false;
+    if (maxDuty != null && (d.t_duty_min == null || d.t_duty_min > maxDuty * 60)) return false;
+    if (minDays != null && (d.t_days == null || d.t_days < minDays)) return false;
+    if (maxDays != null && (d.t_days == null || d.t_days > maxDays)) return false;
+    var dest = $("f-dest").value.trim().toUpperCase();
+    if (dest && (d.t_airports || "").split(" ").indexOf(dest) < 0) return false;
+    var dow = $("f-dow").value;
+    if (dow && d.t_dow !== dow) return false;
+    if ($("f-layover").checked && !d.t_layover) return false;
+    if ($("f-usa").checked && !d.t_usa) return false;
+    return true;
+  }
+
+  /* ---- time axis: from the first day of the earliest month to the end of the last band ---- */
+
+  function buildAxis() {
+    var dated = trips.filter(function (t) { return t.start != null; });
+    if (!dated.length) return null;
+    var minStart = Math.min.apply(null, dated.map(function (t) { return t.start; }));
+    var maxEnd = Math.max.apply(null, dated.map(function (t) { return t.start + t.span - 1; }));
+    var d = dateOf(minStart);
+    var first = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 86400000;
+    var lastOfMonth = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0) / 86400000;
+    return { first: first, n: Math.min(MAX_DAYS, Math.max(maxEnd, lastOfMonth) - first + 1) };
+  }
+
+  function buildHead() {
+    var head = $("mt-head");
+    head.replaceChildren();
+    head.style.gridTemplateColumns = "repeat(" + axis.n + ", " + DAY_W + "px)";
+    for (var i = 0; i < axis.n; i++) {
+      var d = dateOf(axis.first + i), wd = d.getUTCDay();
+      var cell = el("div", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (d.getUTCDate() === 1 ? " m1" : ""));
+      cell.title = d.getUTCFullYear() + "-" + two(d.getUTCMonth() + 1) + "-" + two(d.getUTCDate());
+      cell.appendChild(el("span", null, DOW[wd]));
+      cell.appendChild(el("strong", null, two(d.getUTCDate())));
+      head.appendChild(cell);
+    }
+    var a = dateOf(axis.first), b = dateOf(axis.first + axis.n - 1);
+    var label = MONTHS[a.getUTCMonth()] + " " + a.getUTCFullYear();
+    if (b.getUTCMonth() !== a.getUTCMonth() || b.getUTCFullYear() !== a.getUTCFullYear()) {
+      label += " – " + MONTHS[b.getUTCMonth()] + " " + b.getUTCFullYear();
+    }
+    $("mt-title").textContent = label;
+  }
+
+  /* ---- bands, packed into as few lines as possible ---- */
+
+  function render() {
+    var body = $("mt-body");
+    body.replaceChildren();
+    var placed = trips.filter(function (t) { return t.start != null && t.start - axis.first < axis.n; });
+    var visible = placed.filter(tripFilter);
+    visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
+    var laneEnd = [];
+    visible.forEach(function (t) {
+      var off = t.start - axis.first, lane = 0;
+      while (lane < laneEnd.length && laneEnd[lane] > off) lane++;
+      laneEnd[lane] = off + t.span;
+      t.lane = lane; t.off = off;
+    });
+    body.style.width = axis.n * DAY_W + "px";
+    body.style.height = (Math.max(1, laneEnd.length) * LANE_H + 4) + "px";
+    for (var i = 0; i < axis.n; i++) {
+      var wd = dateOf(axis.first + i).getUTCDay();
+      var col = el("div", "mt-col" + (wd === 0 || wd === 6 ? " we" : ""));
+      col.style.left = i * DAY_W + "px";
+      col.style.width = DAY_W + "px";
+      body.appendChild(col);
+    }
+    visible.forEach(function (t) {
+      var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : ""), t.label);
+      band.type = "button";
+      band.title = t.t_id + " · " + t.t_start + (t.t_end && t.t_end !== t.t_start ? " → " + t.t_end : "");
+      band.style.left = (t.off * DAY_W + 1) + "px";
+      band.style.width = (Math.min(t.span, axis.n - t.off) * DAY_W - 2) + "px";
+      band.style.top = (t.lane * LANE_H + 2) + "px";
+      band.style.height = (LANE_H - 4) + "px";
+      band.addEventListener("click", function () { openDetail(t.trip_key, band); });
+      body.appendChild(band);
+    });
+    $("counts").textContent = visible.length + " of " + trips.length + " trips shown";
+    $("sel-count").textContent = selected.size;
+    var skipped = trips.length - placed.length;
+    if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
+  }
+
+  /* ---- selection ---- */
+
+  function updateStar() {
+    var on = openKey != null && selected.has(openKey);
+    var star = $("detail-star");
+    star.textContent = on ? "★ Selected" : "☆ Select";
+    star.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  function toggle(key) {
+    var want = !selected.has(key);
+    window.bidder.send("/api/selection", { trip_key: key, selected: want }).then(function (r) {
+      if (!r.ok) throw new Error("save failed");
+      if (want) selected.add(key); else selected.delete(key);
+      render(); updateStar();
+      $("detail-msg").textContent = "";
+    }).catch(function () { $("detail-msg").textContent = "Could not save your selection."; });
+  }
+
+  /* ---- details of a trip (popup or side panel, see monthly.details in fields.yml) ---- */
+
+  function fill(key, d) {
+    if (openKey !== key) return;
+    $("detail-title").textContent = d.title;
+    $("detail-msg").textContent = "";
+    var summary = $("detail-summary");
+    summary.replaceChildren();
+    d.summary.forEach(function (item) {
+      var box = el("div");
+      box.appendChild(el("dt", null, item.label));
+      box.appendChild(el("dd", null, item.value));
+      summary.appendChild(box);
+    });
+    var head = $("detail-legs-head"), body = $("detail-legs");
+    head.replaceChildren(); body.replaceChildren();
+    if (d.columns.length) {
+      var hr = el("tr");
+      d.columns.forEach(function (c) { hr.appendChild(el("th", null, c)); });
+      head.appendChild(hr);
+      d.legs.forEach(function (leg) {
+        var tr = el("tr");
+        leg.forEach(function (v) { tr.appendChild(el("td", null, v)); });
+        body.appendChild(tr);
+      });
+    }
+    $("detail-text").textContent = d.text;
+  }
+
+  function openDetail(key, trigger) {
+    openKey = key;
+    lastFocus = trigger || document.activeElement;
+    $("detail").hidden = false;
+    $("detail-title").textContent = "";
+    $("detail-msg").textContent = "Loading…";
+    ["detail-summary", "detail-legs-head", "detail-legs"].forEach(function (id) { $(id).replaceChildren(); });
+    $("detail-text").textContent = "";
+    updateStar();
+    $("detail-close").focus();
+    fetch("/api/trip?key=" + encodeURIComponent(key), { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
+      .then(function (d) { fill(key, d); })
+      .catch(function () { if (openKey === key) $("detail-msg").textContent = "Could not load the trip."; });
+  }
+
+  function closeDetail() {
+    $("detail").hidden = true;
+    openKey = null;
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    lastFocus = null;
+  }
+
+  /* ---- start ---- */
+
+  function init(payload) {
+    payload.selected.forEach(function (k) { selected.add(k); });
+    if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
+    if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " · " + payload.last_upload.uploaded_at + " UTC";
+    var mode = payload.details === "panel" ? "panel" : "popup";
+    $("detail").setAttribute("data-mode", mode);
+    document.querySelector(".detail-box").setAttribute("aria-modal", mode === "popup" ? "true" : "false");
+    trips = payload.trips.map(function (t, i) {
+      t.order = i; t.start = dayNumber(t.t_start); t.span = Math.max(1, t.t_days || 1);
+      return t;
+    });
+    var dows = [];
+    trips.forEach(function (t) { if (t.t_dow && dows.indexOf(t.t_dow) < 0) dows.push(t.t_dow); });
+    dows.sort().forEach(function (d) { var o = el("option", null, d); o.value = d; $("f-dow").appendChild(o); });
+    $("sel-count").textContent = selected.size;
+    axis = buildAxis();
+    if (!axis) {
+      $("counts").textContent = "0 trips shown";
+      if (!trips.length) $("msg").textContent = "No data. An administrator can import a .bbv file.";
+      else $("msg").textContent = "No trip has a valid start date.";
+      return;
+    }
+    $("mt-scroll").hidden = false;
+    buildHead();
+    render();
+    var timer = null;
+    function refilter() { clearTimeout(timer); timer = setTimeout(render, 150); }
+    ["f-credit", "f-duty", "f-dest", "f-min-days", "f-max-days", "f-dow", "f-layover", "f-usa"].forEach(function (id) {
+      $(id).addEventListener("input", refilter); $(id).addEventListener("change", refilter);
+    });
+    $("f-clear").addEventListener("click", function () {
+      ["f-credit", "f-duty", "f-dest", "f-min-days", "f-max-days", "f-dow"].forEach(function (id) { $(id).value = ""; });
+      $("f-layover").checked = false; $("f-usa").checked = false; refilter();
+    });
+  }
+
+  $("detail-close").addEventListener("click", closeDetail);
+  $("detail-star").addEventListener("click", function () { if (openKey != null) toggle(openKey); });
+  $("detail").addEventListener("click", function (event) {
+    if (event.target === $("detail") && $("detail").getAttribute("data-mode") === "popup") closeDetail();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !$("detail").hidden) closeDetail();
+  });
+
+  fetch("/api/monthly", { credentials: "same-origin" })
+    .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
+    .then(init)
+    .catch(function () { $("msg").textContent = "Could not load the data."; });
+})();

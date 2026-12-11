@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3
+- New Monthly tab, now the home page: calendar of the month with trip bands, filters moved here from the Data tab, trip details
+  (popup or side panel) with a selection star, selected trips highlighted.
+- `monthly` section in the fields YAML: `band` (fields shown in a band, default `trip_id`) and `details` (`popup` or `panel`).
+  An existing fields.yml without this section keeps working with the defaults.
+- Data tab no longer has the filter panel.
+- Static files are requested with the version in the URL (`?v=0.3`), so a cache (browser, Cloudflare) cannot serve an older version.
+- The version is shown in the browser tab title when signed in.
+
 ## 0.2
 - Flask backend with gunicorn; accounts, roles, security log and status API reused from Logger 0.5.1.
 - Single data tab: one row per leg, with trip, day and duty-period data and the original trip and leg text.

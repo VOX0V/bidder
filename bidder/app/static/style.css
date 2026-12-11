@@ -54,3 +54,32 @@ textarea.code { min-height:60vh; font:13px/1.5 ui-monospace, "SF Mono", Menlo, C
 .tabulator-footer .tabulator-page-size { background:var(--bg); color:var(--ink); }
 .tabulator-placeholder .tabulator-placeholder-contents { color:var(--muted); }
 .pick { cursor:pointer; font-size:16px; }
+/* Monthly table */
+.mt-scroll { overflow:auto; max-height:70vh; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+.mt-scroll[hidden] { display:none; }
+.mt-inner { position:relative; width:max-content; }
+.mt-head { display:grid; position:sticky; top:0; z-index:3; background:var(--panel); border-bottom:1px solid var(--line); }
+.mt-day { text-align:center; font-size:11px; line-height:1.2; padding:4px 0; border-left:1px solid var(--line); color:var(--muted); }
+.mt-day strong { display:block; font-size:14px; color:var(--ink); font-weight:600; }
+.mt-day.we, .mt-day.we strong { color:var(--acc); }
+.mt-day.m1 { border-left:2px solid var(--acc); }
+.mt-body { position:relative; }
+.mt-col { position:absolute; top:0; bottom:0; border-left:1px solid var(--line); }
+.mt-col.we { background:var(--flash); }
+.mt-band { position:absolute; margin:0; padding:0 6px; font:inherit; font-size:12px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); background:var(--panel); border:1px solid var(--acc); border-radius:4px; cursor:pointer; z-index:1; }
+.mt-band:hover { background:var(--flash); }
+.mt-band.sel { background:var(--acc); color:var(--acc-ink); font-weight:600; }
+/* Trip details: popup or side panel (monthly.details in fields.yml) */
+.detail[hidden] { display:none; }
+.detail[data-mode="popup"] { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; padding:16px; }
+.detail[data-mode="popup"] .detail-box { width:min(760px, 100%); max-height:100%; }
+.detail[data-mode="panel"] { position:fixed; top:0; right:0; bottom:0; z-index:50; width:min(520px, 100vw); }
+.detail[data-mode="panel"] .detail-box { height:100%; border-radius:0; border-width:0 0 0 1px; box-shadow:-6px 0 18px rgba(0,0,0,.25); }
+.detail-box { overflow:auto; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:16px; }
+.detail-top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+.detail-top h3 { margin:0; }
+.summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px 16px; margin:0 0 14px; }
+.summary dt { font-size:12px; color:var(--muted); }
+.summary dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+h4 { margin:14px 0 6px; font-size:13px; }
+pre.rawtext { margin:0; padding:10px; overflow:auto; max-height:260px; background:var(--bg); border:1px solid var(--line); border-radius:6px; font:12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }

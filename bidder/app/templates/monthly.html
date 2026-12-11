@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Monthly · bidder{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="filters">
+    <div class="field"><label for="f-credit">Min credit (hours)</label><input id="f-credit" type="number" min="0" step="0.5"></div>
+    <div class="field"><label for="f-duty">Max duty (hours)</label><input id="f-duty" type="number" min="0" step="0.5"></div>
+    <div class="field"><label for="f-dest">Destination (airport)</label><input id="f-dest" maxlength="3" placeholder="YVR"></div>
+    <div class="field"><label for="f-min-days">Min days</label><input id="f-min-days" type="number" min="1"></div>
+    <div class="field"><label for="f-max-days">Max days</label><input id="f-max-days" type="number" min="1"></div>
+    <div class="field"><label for="f-dow">Weekday</label><select id="f-dow"><option value="">Any</option></select></div>
+    <div class="field"><label class="inline"><input id="f-layover" type="checkbox"> Layover only</label></div>
+    <div class="field"><label class="inline"><input id="f-usa" type="checkbox"> USA only</label></div>
+    <div class="field"><button id="f-clear" class="btn secondary" type="button">Clear filters</button></div>
+  </div>
+</div>
+<div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span>
+  <span><a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
+<p id="msg" role="status" class="muted"></p>
+<h2 id="mt-title"></h2>
+<div id="mt-scroll" class="mt-scroll" hidden><div id="mt-inner" class="mt-inner"><div id="mt-head" class="mt-head"></div><div id="mt-body" class="mt-body"></div></div></div>
+<div id="detail" class="detail" data-mode="popup" hidden>
+  <div class="detail-box" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="detail-top"><h3 id="detail-title"></h3>
+      <span><button id="detail-star" class="btn secondary" type="button"></button> <button id="detail-close" class="btn secondary" type="button">Close</button></span></div>
+    <p id="detail-msg" role="status" class="muted"></p>
+    <dl id="detail-summary" class="summary"></dl>
+    <div class="table-wrap"><table class="data"><thead id="detail-legs-head"></thead><tbody id="detail-legs"></tbody></table></div>
+    <h4>Original trip text</h4>
+    <pre id="detail-text" class="rawtext"></pre>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('monthly.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}

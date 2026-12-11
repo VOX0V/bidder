@@ -4,7 +4,7 @@ import secrets
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, Response, g, render_template, request
+from flask import Flask, Response, g, render_template, request, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -163,8 +163,11 @@ def create_app(test_config=None, *, require_admin=True):
         return Response("ok", mimetype="text/plain")
 
     @app.context_processor
-    def inject_nonce():
-        return {"csp_nonce": g.get("csp_nonce", "")}
+    def inject_template_helpers():
+        def asset(filename):
+            """URL of a static file with the version in the query string: a new version is never served from a stale cache."""
+            return url_for("static", filename=filename, v=app.config["APP_VERSION"])
+        return {"csp_nonce": g.get("csp_nonce", ""), "asset": asset}
 
     @app.after_request
     def security_headers(response):

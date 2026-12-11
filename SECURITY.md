@@ -1,6 +1,6 @@
 # Security
 
-bidder 0.2 follows the account and application security model of Logger 0.5.1.
+bidder 0.3 follows the account and application security model of Logger 0.5.1.
 
 - Passwords: Argon2id, 15 characters minimum, common-password checks, no composition rules. Generated passwords are shown once.
 - Sessions: signed cookie (HttpOnly, SameSite=Lax, Secure by default), idle and absolute expiry, immediate revocation through a session version.

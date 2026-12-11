@@ -10,4 +10,4 @@
 <p class="muted">They are kept and will show again if a later import contains them.</p>
 <div class="table-wrap"><table class="data"><tbody id="missing-rows"></tbody></table></div></div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='selection.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('selection.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}

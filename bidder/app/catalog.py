@@ -66,7 +66,16 @@ HEADER = """# bidder: fields imported and shown in the data tab (one row per leg
 #
 # The list order is the column order.
 # A field that is not in the list is not imported: after adding a field, import the .bbv file again to fill it.
+#
+# monthly: options of the monthly table (home page). Optional.
+#   band    : trip fields shown in each band, joined by a space (trip_* fields only, see "Available fields")
+#   details : how a trip opens when clicked: popup or panel
+# A field shown in a band must also be listed in fields (otherwise it is not imported and nothing is shown).
 """
+
+MONTHLY_DEFAULT = {"band": ["trip_id"], "details": "popup"}
+BAND_FIELDS = [k for k, _l, kind, _n in CATALOG if k.startswith("trip_") and kind != "longtext"]
+DETAILS_MODES = ("popup", "panel")
 
 
 def default_yaml():
@@ -74,6 +83,12 @@ def default_yaml():
     for key, label, _kind, _note in CATALOG:
         out.append(f"  - field: {key}")
         out.append(f"    label: {json.dumps(label, ensure_ascii=False)}")
+    out.append("")
+    out.append("monthly:")
+    out.append("  band:")
+    for key in MONTHLY_DEFAULT["band"]:
+        out.append(f"    - {key}")
+    out.append(f"  details: {MONTHLY_DEFAULT['details']}")
     out.append("")
     return "\n".join(out)
 
@@ -88,6 +103,28 @@ def _check_no_anchors(text):
             raise ValueError("YAML anchors and aliases are not allowed.")
 
 
+def _parse_monthly(raw):
+    """Return (options of the monthly table, errors)."""
+    if raw is None:
+        return dict(MONTHLY_DEFAULT), []
+    if not isinstance(raw, dict) or set(raw) - {"band", "details"}:
+        return None, ["monthly: a mapping with the keys band and details is expected."]
+    errors = []
+    band = raw.get("band", MONTHLY_DEFAULT["band"])
+    if isinstance(band, str):
+        band = [band]
+    if not isinstance(band, list) or not band:
+        errors.append("monthly.band: a list of at least one field is expected.")
+    else:
+        for key in band:
+            if key not in BAND_FIELDS:
+                errors.append(f"monthly.band: '{key}' is not a trip field that can be shown in a band.")
+    details = raw.get("details", MONTHLY_DEFAULT["details"])
+    if details not in DETAILS_MODES:
+        errors.append("monthly.details: popup or panel expected.")
+    return (None, errors) if errors else ({"band": list(band), "details": details}, [])
+
+
 def parse_config(text):
     """Return (configuration, errors)."""
     if len(text.encode("utf-8")) > MAX_YAML_BYTES:
@@ -99,11 +136,12 @@ def parse_config(text):
         return None, [f"Invalid YAML: {exc}"]
     if data is None:
         data = {}
-    if not isinstance(data, dict) or set(data) - {"fields"}:
-        return None, ["The root must be a mapping with a single key: fields."]
+    if not isinstance(data, dict) or set(data) - {"fields", "monthly"}:
+        return None, ["The root must be a mapping with the keys fields and, optionally, monthly."]
+    _monthly, monthly_errors = _parse_monthly(data.get("monthly"))
     items = data.get("fields")
     if items is None:
-        return _default_cfg(), []
+        return (None, monthly_errors) if monthly_errors else (_default_cfg(), [])
     if not isinstance(items, list) or not items:
         return None, ["fields: a list of at least one field is expected."]
     errors, seen, out = [], set(), []
@@ -128,6 +166,7 @@ def parse_config(text):
         seen.add(key)
         label = str(label).strip()[:80] if label is not None else ""
         out.append(dict(field=key, label=label or KNOWN[key][0], kind=KNOWN[key][1]))
+    errors += monthly_errors
     return (None, errors) if errors else (out, [])
 
 
@@ -166,3 +205,17 @@ def load_config():
     if errors:
         return _default_cfg(), " ".join(errors)
     return cfg, None
+
+
+def load_monthly():
+    """Return (options of the monthly table, error message or None). An invalid file falls back to the defaults."""
+    text = read_yaml_text()
+    cfg, errors = parse_config(text)
+    if errors:
+        return dict(MONTHLY_DEFAULT), " ".join(errors)
+    try:
+        data = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return dict(MONTHLY_DEFAULT), "Invalid YAML."
+    monthly, _errors = _parse_monthly(data.get("monthly"))
+    return monthly, None

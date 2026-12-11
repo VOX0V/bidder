@@ -1,10 +1,15 @@
-# bidder 0.2
+# bidder 0.3
 
-Web application that imports a BBView `.bbv` bid file into a shared database and shows it in a single table
-(one row per leg), with trip filters and a per-user trip selection panel.
+Web application that imports a BBView `.bbv` bid file into a shared database and shows it as a monthly
+table and as a data table (one row per leg), with trip filters and a per-user trip selection panel.
 
-- **Data tab**: one row per leg; every row carries its trip, day and duty-period data. Filters: minimum credit, maximum duty,
-  destination, number of days, weekday, layover only, USA only. Click the star to add a trip to your selection.
+- **Monthly tab** (home page): a calendar of the bid month, one column per day. Each trip is a band covering its days; bands are
+  packed into as few lines as possible. Filters: minimum credit, maximum duty, destination, number of days, weekday, layover only,
+  USA only. Click a band to see the trip (summary, legs, original text) and use the star to add it to your selection; selected
+  trips are highlighted. The band text (`monthly.band`) and the way details open (`monthly.details`: `popup` or `panel`) are set
+  in the fields YAML. A band is placed at the trip start date and covers as many days as the trip has.
+- **Data tab**: one row per leg; every row carries its trip, day and duty-period data. No filters. Click the star to add a trip
+  to your selection.
 - **Selection tab**: your saved trips with total credit, block and duty, and a CSV export. Selections are stored per user
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
 - **Administration** (admins only): import a `.bbv`, purge the data, edit the imported fields (YAML: choose, rename, order).
@@ -36,7 +41,7 @@ If the repository is private, sign in to the registry first: `docker login ghcr.
     git init -b main
     git add .
     git status        # check that no .bbv file appears
-    git commit -m "bidder 0.2"
+    git commit -m "bidder 0.3"
     git remote add origin git@github.com:YOUR_GITHUB_USER/bidder.git
     git push -u origin main
 

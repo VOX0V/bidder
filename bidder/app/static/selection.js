@@ -40,7 +40,7 @@
     });
     if (!trips.length) {
       var empty = document.createElement("tr"), td = document.createElement("td");
-      td.colSpan = 11; td.textContent = "No trip selected. Pick trips with ☆ in the data tab."; empty.appendChild(td); body.appendChild(empty);
+      td.colSpan = 11; td.textContent = "No trip selected. Pick trips with ☆ in the monthly table."; empty.appendChild(td); body.appendChild(empty);
     }
     $("t-count").textContent = trips.length;
     $("t-credit").textContent = window.bidder.minutes(sum.credit) || "0:00";
