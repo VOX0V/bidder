@@ -26,7 +26,9 @@ def pairings_page():
 @main_bp.route("/api/pairings")
 @login_required
 def api_pairings():
-    return jsonify(bids.pairings_payload())
+    payload = bids.pairings_payload()
+    payload["pay"] = userdata.pay_settings()
+    return jsonify(payload)
 
 
 @main_bp.route("/api/pairing")

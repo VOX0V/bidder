@@ -1,6 +1,7 @@
-# Database schema (appdata/db/bid.db). One entry per column of every table of the bid database.
+# Database schema. One entry per column of every table: bid.db (shared data) and the database of each user (users/<name>/<name>_bid.db).
 # The tables are created from this file; this file lives in the code (not editable from the app).
 #
+#   database   : bid (appdata/db/bid.db) or user (the personal database of each user)
 #   position   : order of the column in the table (unique per table)
 #   key        : stable identifier used by the code, by fields.yml and by the API. Never rename a key.
 #   name       : real name of the column in the database. Free to rename (then delete bid.db and import the PDF again).
@@ -13,6 +14,7 @@
 
 tables:
   bid_rows:
+    database: bid
     name: bid_rows
     indexes: [trip_key]
     columns:
@@ -71,6 +73,7 @@ tables:
       - {position: 53, key: trip_text, name: trip_text, type: text, label: "Trip text", kind: longtext, note: "the original trip text"}
 
   pairings:
+    database: bid
     name: pairings
     columns:
       - {position: 1, key: pairing_id, name: pairing_id, type: text, primary_key: true, note: "trip id, one row per pairing"}
@@ -79,6 +82,7 @@ tables:
       - {position: 4, key: detail, name: detail, type: text, note: "JSON: data of the details window (duties and legs)"}
 
   uploads:
+    database: bid
     name: uploads
     columns:
       - {position: 1, key: id, name: id, type: integer, primary_key: true}
@@ -87,3 +91,25 @@ tables:
       - {position: 4, key: username, name: username, type: text}
       - {position: 5, key: trips, name: trips, type: integer, note: "number of trip occurrences imported"}
       - {position: 6, key: rows, name: rows, type: integer, note: "number of rows imported"}
+
+  selection:
+    database: user
+    name: selection
+    columns:
+      - {position: 1, key: trip_key, name: trip_key, type: text, primary_key: true, note: "trip id + operating date"}
+      - {position: 2, key: added_at, name: added_at, type: text, note: "UTC, ISO 8601"}
+
+  off_days:
+    database: user
+    name: off_days
+    columns:
+      - {position: 1, key: day, name: day, type: text, primary_key: true, note: "YYYY-MM-DD"}
+
+  pay_settings:
+    database: user
+    name: pay_settings
+    columns:
+      - {position: 1, key: id, name: id, type: integer, primary_key: true, note: "always 1: one row per user"}
+      - {position: 2, key: hourly_rate, name: hourly_rate, type: real, note: "CAD per credit hour, before tax"}
+      - {position: 3, key: tax_percent, name: tax_percent, type: real, note: "tax rate in percent"}
+      - {position: 4, key: exchange_rate, name: exchange_rate, type: real, note: "CAD for 1 USD"}

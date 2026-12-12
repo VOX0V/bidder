@@ -224,6 +224,8 @@ def build_rows(trips, prefixes):
         route = "-".join([first_from] + [lg["arr"] for lg in legs]) if legs else None
         layover = 1 if any(d.get("hotel") for d in t["duties"]) else 0
         window = duty_window(t, legs)
+        days_flown = {lg["day"] for lg in legs}
+        donut = bool(days_flown) and days_flown != set(range(min(days_flown), max(days_flown) + 1))    # a day without any flight
         occurrences = []
         for d0 in dates:
             if window:
@@ -232,7 +234,7 @@ def build_rows(trips, prefixes):
             else:
                 occurrences.append(dict(start_date=d0.isoformat(), start_time=None, end_date=None, end_time=None))
         summary = dict(id=t["id"], days=n_days, dates=[d.isoformat() for d in dates], occurrences=occurrences,
-                       route=route, duty=duty_total, credit=credit_total, fat=fat_total, tafb=tafb,
+                       route=route, report=window[1] if window else None, donut=donut, duty=duty_total, credit=credit_total, fat=fat_total, tafb=tafb,
                        meals_us=meals_us, meals_cad=meals_cad, dh=sum(1 for lg in legs if lg["dh"]))
         detail = dict(summary, duties=[
             dict(day=duty["legs"][0]["day"] if duty["legs"] else None, report=duty["report"], end=duty.get("end"),

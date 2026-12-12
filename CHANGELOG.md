@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8
+- My account: hourly rate per credit hour, tax rate (%) and USD to CAD exchange rate, stored in the personal database of the user.
+- Pairings: average pay per day on each card, net pay x credit + per diems (US converted), without tax on the per diems; the details
+  window shows the breakdown. Cards are colored from red to green, and can be sorted by pay.
+- Pairings filters, reset at every visit: report time, number of days, deadheads, donuts (a day without any flight between the first and the last).
+- The tables of the personal databases (selection, off_days, pay_settings) are now defined in `schema.yml` too.
+
 ## 0.7
 - New `app/schema.yml`: single definition of every table and column of the bid database (position, key, name, type). The tables
   are created from it and the code only uses keys, so renaming a column name in the file does not touch the code.

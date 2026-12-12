@@ -29,8 +29,8 @@ class Column:
 
 
 class Table:
-    def __init__(self, key, name, columns, indexes):
-        self.key, self.name, self.indexes = key, name, indexes
+    def __init__(self, key, name, columns, indexes, database):
+        self.key, self.name, self.indexes, self.database = key, name, indexes, database
         self.columns = sorted(columns, key=lambda c: c.position)
         self._by_key = {c.key: c for c in self.columns}
 
@@ -94,7 +94,9 @@ def _load():
         indexes = raw.get("indexes") or []
         if any(k not in {c.key for c in columns} for k in indexes):
             _fail(f"{tkey}: unknown key in indexes.")
-        tables[tkey] = Table(tkey, name, columns, indexes)
+        if raw.get("database") not in ("bid", "user"):
+            _fail(f"{tkey}: database must be bid or user.")
+        tables[tkey] = Table(tkey, name, columns, indexes, raw["database"])
     return tables
 
 

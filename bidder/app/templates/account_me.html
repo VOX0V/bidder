@@ -7,5 +7,11 @@
 <div class="field"><label for="new_password">New password</label><input id="new_password" type="password" name="new_password" required autocomplete="new-password" minlength="15"></div>
 <div class="field"><label for="confirm_password">Confirm</label><input id="confirm_password" type="password" name="confirm_password" required autocomplete="new-password"></div>
 </div><button class="btn">Save</button></form></div>
+<div class="card"><h3>Pay</h3><p class="muted">Used by the Pairings tab to estimate the average pay per day. Per diems are added without tax. Leave a field empty to clear it.</p>
+<form method="post" action="{{ url_for('accounts.save_pay') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="grid">
+<div class="field"><label for="hourly_rate">Hourly rate per credit hour (CAD)</label><input id="hourly_rate" name="hourly_rate" inputmode="decimal" value="{{ pay.hourly_rate if pay.hourly_rate is not none else '' }}"></div>
+<div class="field"><label for="tax_percent">Tax rate (%)</label><input id="tax_percent" name="tax_percent" inputmode="decimal" value="{{ pay.tax_percent if pay.tax_percent is not none else '' }}"></div>
+<div class="field"><label for="exchange_rate">Exchange rate (CAD for 1 USD)</label><input id="exchange_rate" name="exchange_rate" inputmode="decimal" value="{{ pay.exchange_rate if pay.exchange_rate is not none else '' }}"></div>
+</div><button class="btn">Save</button></form></div>
 <div class="card"><h3>Sessions</h3><form method="post" action="{{ url_for('accounts.revoke_my_sessions') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn secondary" data-confirm="Sign out all your sessions, including this one?">Sign out all my sessions</button></form></div>
 {% endblock %}

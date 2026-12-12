@@ -105,3 +105,9 @@ tr.dh-leg td { color:var(--acc); font-weight:600; }
 p.layover { margin:6px 0 14px; font-weight:600; }
 
 p.occurrence { margin:2px 0; font-weight:600; }
+
+.filters { flex-wrap:wrap; gap:8px 16px; align-items:center; }
+.filters fieldset.inline { display:flex; gap:10px; border:0; margin:0; padding:0; }
+.filters fieldset.inline legend { float:left; margin-right:8px; padding:0; }
+.pairing[data-pay] { border-left:6px solid var(--pay); }
+.pairing[data-pay] .p-stat:first-child strong { color:var(--pay); }

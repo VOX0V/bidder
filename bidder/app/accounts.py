@@ -12,7 +12,7 @@ from . import passwords
 from .auth import admin_required, fresh_login_required, login_required, start_session, verify_with_throttle
 from .db import accounts_connect, archive_user_dir, valid_username
 from .seclog import init_security_tables, log_event
-from .userdata import init_user_db
+from .userdata import init_user_db, pay_settings, set_pay_settings
 
 accounts_bp = Blueprint("accounts", __name__, url_prefix="/accounts")
 ROLES = ("admin", "user")
@@ -229,7 +229,19 @@ def me():
                 log_event("password_change", account_id=g.user["id"], username=g.username, reason="other sessions revoked")
                 flash("Password changed. Your other sessions have been signed out.")
         return redirect(url_for("accounts.me"))
-    return render_template("account_me.html")
+    return render_template("account_me.html", pay=pay_settings())
+
+
+@accounts_bp.route("/me/pay", methods=["POST"])
+@login_required
+def save_pay():
+    try:
+        set_pay_settings(request.form)
+    except ValueError as exc:
+        flash(str(exc))
+    else:
+        flash("Pay settings saved.")
+    return redirect(url_for("accounts.me"))
 
 
 @accounts_bp.route("/me/revoke-sessions", methods=["POST"])

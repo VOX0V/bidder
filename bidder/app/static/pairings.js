@@ -3,7 +3,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var dur = window.bidder.minutes;
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  var openId = null, lastFocus = null;
+  var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var all = [], pay = {}, openId = null, lastFocus = null;
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -12,7 +13,6 @@
     return node;
   }
 
-  /* "2027-01-04" -> month label + day number */
   function dateParts(iso) {
     var p = String(iso).split("-");
     return { month: MONTHS[Number(p[1]) - 1] || "?", day: Number(p[2]) };
@@ -26,10 +26,8 @@
       if (!last || last.month !== d.month) { last = { month: d.month, days: [] }; groups.push(last); }
       last.days.push(d.day);
     });
-    return groups.map(function (g) { return g.month + " " + g.days.join(", "); }).join(" · ");
+    return groups.map(function (g) { return g.month + " " + g.days.join(", "); }).join(" \u00b7 ");
   }
-
-  var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   /* ("2027-01-13", "07:50") -> "Wed Jan 13, 07:50" */
   function stamp(iso, time) {
@@ -38,7 +36,42 @@
     return wd + " " + MONTHS[Number(p[1]) - 1] + " " + Number(p[2]) + (time ? ", " + time : "");
   }
 
-  function money(value) { return value == null ? "" : value.toFixed(2); }
+  function num2(value) { return value == null ? "" : value.toFixed(2); }
+  function cash(value, digits) { return "$" + value.toFixed(digits); }
+  function toMinutes(hhmm) { var p = hhmm.split(":"); return Number(p[0]) * 60 + Number(p[1]); }
+
+  /* ---- pay: net pay of the credit + per diems (CAD, and US converted), without tax on the per diems ---- */
+
+  function payOf(p) {
+    if (pay.hourly_rate == null || pay.tax_percent == null || p.credit == null || !p.days) return null;
+    var net = pay.hourly_rate * (1 - pay.tax_percent / 100) * (p.credit / 60);
+    var perDiems = (p.meals_cad || 0) + (pay.exchange_rate != null ? (p.meals_us || 0) * pay.exchange_rate : 0);
+    var total = net + perDiems;
+    return { net: net, perDiems: perDiems, total: total, daily: total / p.days };
+  }
+
+  /* ---- filters (reset at every visit on purpose, so that an active filter is never forgotten) ---- */
+
+  function chosenDays() {
+    return Array.prototype.filter.call($("f-days").querySelectorAll("input"), function (i) { return i.checked; })
+      .map(function (i) { return Number(i.value); });
+  }
+
+  function isActive() {
+    var boxes = $("f-days").querySelectorAll("input");
+    return !!$("f-report").value || chosenDays().length !== boxes.length || $("f-dh").value !== "any" ||
+      $("f-donut").checked || $("f-sort").value !== "pdf";
+  }
+
+  function passes(p) {
+    var from = $("f-report").value;
+    if (from && p.report && toMinutes(p.report) < toMinutes(from)) return false;
+    if (chosenDays().indexOf(p.days) < 0) return false;
+    var dh = $("f-dh").value;
+    if ((dh === "without" && p.dh) || (dh === "only" && !p.dh)) return false;
+    if ($("f-donut").checked && p.donut) return false;
+    return true;
+  }
 
   /* ---- list of pairings ---- */
 
@@ -50,38 +83,75 @@
     parent.appendChild(box);
   }
 
-  function card(p) {
+  function card(p, pr, hue) {
     var b = el("button", "pairing");
     b.type = "button";
+    if (hue != null) { b.setAttribute("data-pay", ""); b.style.setProperty("--pay", "hsl(" + hue + ", 65%, 42%)"); }
     var head = el("div", "p-head");
     head.appendChild(el("strong", null, p.id));
     head.appendChild(el("span", "muted", p.days + "-day"));
+    if (p.donut) head.appendChild(el("span", "badge", "donut"));
     if (p.dh) head.appendChild(el("span", "badge", "DH"));
     b.appendChild(head);
     b.appendChild(el("div", "p-dates", dateList(p.dates)));
     if (p.route) b.appendChild(el("div", "muted p-route", p.route));
     var stats = el("div", "p-stats");
+    if (pr) stat(stats, "Pay / day", cash(pr.daily, 0));
     stat(stats, "Duty", dur(p.duty));
     stat(stats, "Credit", dur(p.credit));
     stat(stats, "TAFB", dur(p.tafb));
-    stat(stats, "US", money(p.meals_us));
-    stat(stats, "CAD", money(p.meals_cad));
+    stat(stats, "US", num2(p.meals_us));
+    stat(stats, "CAD", num2(p.meals_cad));
     b.appendChild(stats);
     b.addEventListener("click", function () { openDetail(p.id, b); });
     return b;
+  }
+
+  function render() {
+    var items = all.filter(passes).map(function (p) { return { p: p, pr: payOf(p) }; });
+    if ($("f-sort").value === "pay") {
+      items.sort(function (a, b) { return (b.pr ? b.pr.daily : -Infinity) - (a.pr ? a.pr.daily : -Infinity); });
+    }
+    var paid = items.filter(function (i) { return i.pr; }).map(function (i) { return i.pr.daily; });
+    var min = Math.min.apply(null, paid), max = Math.max.apply(null, paid);
+    var list = $("pairings");
+    list.replaceChildren();
+    items.forEach(function (i) {
+      var hue = null;                                     /* 0 = red (lowest pay) ... 120 = green (highest pay) */
+      if (i.pr) hue = max > min ? Math.round(120 * (i.pr.daily - min) / (max - min)) : 120;
+      list.appendChild(card(i.p, i.pr, hue));
+    });
+    $("counts").textContent = items.length + " of " + all.length + " pairings";
+    $("filters-active").hidden = !isActive();
+    $("pay-hint").hidden = pay.hourly_rate != null && pay.tax_percent != null;
+    $("fx-hint").hidden = pay.exchange_rate != null || !all.some(function (p) { return p.meals_us; });
+    if (!all.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
+    else $("msg").textContent = items.length ? "" : "No pairing matches the filters.";
+  }
+
+  function reset() {
+    $("f-report").value = "";
+    Array.prototype.forEach.call($("f-days").querySelectorAll("input"), function (i) { i.checked = true; });
+    $("f-dh").value = "any";
+    $("f-donut").checked = false;
+    $("f-sort").value = "pdf";
+    render();
   }
 
   /* ---- details of a pairing (popup or side panel, see pairings.details in fields.yml) ---- */
 
   function fill(id, d) {
     if (openId !== id) return;
-    $("detail-title").textContent = d.id + " · " + d.days + "-day pairing";
+    $("detail-title").textContent = d.id + " \u00b7 " + d.days + "-day pairing";
     $("detail-msg").textContent = "";
+    var pr = payOf(d);
     var summary = $("detail-summary");
     summary.replaceChildren();
     [["Route", d.route], ["Duty", dur(d.duty)], ["Credit", dur(d.credit)], ["Fatigue units", dur(d.fat)],
-     ["TAFB", dur(d.tafb)], ["Meals US", money(d.meals_us)], ["Meals CAD", money(d.meals_cad)],
-     ["Deadhead legs", d.dh ? String(d.dh) : ""]].forEach(function (item) {
+     ["TAFB", dur(d.tafb)], ["Meals US", num2(d.meals_us)], ["Meals CAD", num2(d.meals_cad)],
+     ["Deadhead legs", d.dh ? String(d.dh) : ""],
+     ["Net pay (credit)", pr ? cash(pr.net, 2) : ""], ["Per diems", pr ? cash(pr.perDiems, 2) : ""],
+     ["Total pay", pr ? cash(pr.total, 2) : ""], ["Average per day", pr ? cash(pr.daily, 2) : ""]].forEach(function (item) {
       if (item[1] == null || item[1] === "") return;
       var box = el("div");
       box.appendChild(el("dt", null, item[0]));
@@ -98,13 +168,13 @@
     var wrap = $("detail-duties");
     wrap.replaceChildren();
     d.duties.forEach(function (duty) {
-      var title = (duty.day != null ? "Day " + duty.day + " · " : "") + "report " + (duty.report || "?") + " · end " + (duty.end || "?");
+      var title = (duty.day != null ? "Day " + duty.day + " \u00b7 " : "") + "report " + (duty.report || "?") + " \u00b7 end " + (duty.end || "?");
       wrap.appendChild(el("h4", null, title));
       var meta = [["Pre-duty", dur(duty.pre)], ["Flight", dur(duty.block)], ["Post-duty", dur(duty.post)],
                   ["Duty", dur(duty.time)], ["Credit", dur(duty.credit) + (duty.credit_type ? " (" + duty.credit_type + ")" : "")],
                   ["Fatigue", dur(duty.fat)]].filter(function (m) { return m[1] && m[1] !== " ()"; })
         .map(function (m) { return m[0] + " " + m[1]; });
-      if (meta.length) wrap.appendChild(el("p", "muted", meta.join(" · ")));
+      if (meta.length) wrap.appendChild(el("p", "muted", meta.join(" \u00b7 ")));
       if (duty.legs.length) {
         var tw = el("div", "table-wrap"), table = el("table", "data"), head = el("thead"), hr = el("tr"), body = el("tbody");
         ["Flight", "From", "To", "Dep", "Arr", "Block", "Ground", "Credit", "Aircraft"].forEach(function (c) { hr.appendChild(el("th", null, c)); });
@@ -121,7 +191,7 @@
         var parts = ["Hotel: " + duty.hotel];
         if (duty.layover != null) parts.push("layover " + dur(duty.layover));
         if (duty.rest != null) parts.push("rest " + dur(duty.rest));
-        wrap.appendChild(el("p", "layover", parts.join(" · ")));
+        wrap.appendChild(el("p", "layover", parts.join(" \u00b7 ")));
       }
     });
   }
@@ -131,7 +201,7 @@
     lastFocus = trigger || document.activeElement;
     $("detail").hidden = false;
     $("detail-title").textContent = "";
-    $("detail-msg").textContent = "Loading…";
+    $("detail-msg").textContent = "Loading\u2026";
     ["detail-summary", "detail-occurrences", "detail-duties"].forEach(function (n) { $(n).replaceChildren(); });
     $("detail-close").focus();
     fetch("/api/pairing?id=" + encodeURIComponent(id), { credentials: "same-origin" })
@@ -154,17 +224,29 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !$("detail").hidden) closeDetail();
   });
+  ["f-report", "f-dh", "f-donut", "f-sort"].forEach(function (id) { $(id).addEventListener("change", render); });
+  $("f-report").addEventListener("input", render);
+  $("f-reset").addEventListener("click", reset);
 
   fetch("/api/pairings", { credentials: "same-origin" })
     .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
     .then(function (payload) {
+      all = payload.pairings;
+      pay = payload.pay || {};
       $("detail").setAttribute("data-mode", payload.details === "panel" ? "panel" : "popup");
-      if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " · " + payload.last_upload.uploaded_at + " UTC";
+      if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " \u00b7 " + payload.last_upload.uploaded_at + " UTC";
       if (payload.config_error) $("msg").textContent = "Configuration error, defaults used: " + payload.config_error;
-      var list = $("pairings");
-      payload.pairings.forEach(function (p) { list.appendChild(card(p)); });
-      $("counts").textContent = payload.pairings.length + " pairings";
-      if (!payload.pairings.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
+      var days = [];
+      all.forEach(function (p) { if (days.indexOf(p.days) < 0) days.push(p.days); });
+      days.sort(function (a, b) { return a - b; }).forEach(function (n) {
+        var label = el("label"), box = el("input");
+        box.type = "checkbox"; box.value = String(n); box.checked = true;
+        box.addEventListener("change", render);
+        label.appendChild(box);
+        label.appendChild(document.createTextNode(" " + n));
+        $("f-days").appendChild(label);
+      });
+      render();
     })
     .catch(function () { $("msg").textContent = "Could not load the pairings."; });
 })();
