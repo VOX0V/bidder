@@ -47,8 +47,14 @@
     var net = pay.hourly_rate * (1 - pay.tax_percent / 100) * (p.credit / 60);
     var perDiems = (p.meals_cad || 0) + (pay.exchange_rate != null ? (p.meals_us || 0) * pay.exchange_rate : 0);
     var total = net + perDiems;
-    return { net: net, perDiems: perDiems, total: total, daily: total / p.days };
+    return { net: net, perDiems: perDiems, total: total,
+             per: { day: total / p.days, duty: p.duty ? total / (p.duty / 60) : null, tafb: p.tafb ? total / (p.tafb / 60) : null } };
   }
+
+  var UNIT_LABELS = { day: "Pay / day", duty: "Pay / duty hour", tafb: "Pay / TAFB hour" };
+
+  /* value of the pay unit chosen in "Pay per" (null when it cannot be computed) */
+  function metric(pr) { return pr ? pr.per[$("f-unit").value] : null; }
 
   /* ---- filters (reset at every visit on purpose, so that an active filter is never forgotten) ---- */
 
@@ -96,7 +102,8 @@
     b.appendChild(el("div", "p-dates", dateList(p.dates)));
     if (p.route) b.appendChild(el("div", "muted p-route", p.route));
     var stats = el("div", "p-stats");
-    if (pr) stat(stats, "Pay / day", cash(pr.daily, 0));
+    var value = metric(pr);
+    if (value != null) stat(stats, UNIT_LABELS[$("f-unit").value], cash(value, $("f-unit").value === "day" ? 0 : 2));
     stat(stats, "Duty", dur(p.duty));
     stat(stats, "Credit", dur(p.credit));
     stat(stats, "TAFB", dur(p.tafb));
@@ -110,15 +117,19 @@
   function render() {
     var items = all.filter(passes).map(function (p) { return { p: p, pr: payOf(p) }; });
     if ($("f-sort").value === "pay") {
-      items.sort(function (a, b) { return (b.pr ? b.pr.daily : -Infinity) - (a.pr ? a.pr.daily : -Infinity); });
+      items.sort(function (a, b) {
+        var x = metric(a.pr), y = metric(b.pr);
+        return (y == null ? -Infinity : y) - (x == null ? -Infinity : x);
+      });
     }
-    var paid = items.filter(function (i) { return i.pr; }).map(function (i) { return i.pr.daily; });
+    var paid = items.filter(function (i) { return metric(i.pr) != null; }).map(function (i) { return metric(i.pr); });
     var min = Math.min.apply(null, paid), max = Math.max.apply(null, paid);
     var list = $("pairings");
     list.replaceChildren();
     items.forEach(function (i) {
       var hue = null;                                     /* 0 = red (lowest pay) ... 120 = green (highest pay) */
-      if (i.pr) hue = max > min ? Math.round(120 * (i.pr.daily - min) / (max - min)) : 120;
+      var v = metric(i.pr);
+      if (v != null) hue = max > min ? Math.round(120 * (v - min) / (max - min)) : 120;
       list.appendChild(card(i.p, i.pr, hue));
     });
     $("counts").textContent = items.length + " of " + all.length + " pairings";
@@ -135,6 +146,7 @@
     $("f-dh").value = "any";
     $("f-donut").checked = false;
     $("f-sort").value = "pdf";
+    $("f-unit").value = "day";
     render();
   }
 
@@ -151,7 +163,9 @@
      ["TAFB", dur(d.tafb)], ["Meals US", num2(d.meals_us)], ["Meals CAD", num2(d.meals_cad)],
      ["Deadhead legs", d.dh ? String(d.dh) : ""],
      ["Net pay (credit)", pr ? cash(pr.net, 2) : ""], ["Per diems", pr ? cash(pr.perDiems, 2) : ""],
-     ["Total pay", pr ? cash(pr.total, 2) : ""], ["Average per day", pr ? cash(pr.daily, 2) : ""]].forEach(function (item) {
+     ["Total pay", pr ? cash(pr.total, 2) : ""], ["Pay per day", pr ? cash(pr.per.day, 2) : ""],
+     ["Pay per duty hour", pr && pr.per.duty != null ? cash(pr.per.duty, 2) : ""],
+     ["Pay per TAFB hour", pr && pr.per.tafb != null ? cash(pr.per.tafb, 2) : ""]].forEach(function (item) {
       if (item[1] == null || item[1] === "") return;
       var box = el("div");
       box.appendChild(el("dt", null, item[0]));
@@ -224,7 +238,7 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !$("detail").hidden) closeDetail();
   });
-  ["f-report", "f-dh", "f-donut", "f-sort"].forEach(function (id) { $(id).addEventListener("change", render); });
+  ["f-report", "f-dh", "f-donut", "f-sort", "f-unit"].forEach(function (id) { $(id).addEventListener("change", render); });
   $("f-report").addEventListener("input", render);
   $("f-reset").addEventListener("click", reset);
 

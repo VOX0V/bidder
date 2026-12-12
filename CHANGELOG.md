@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9
+- My account: shows the net hourly rate per credit hour (rate x (1 - tax)).
+- Pairings: "Pay per" selector (day, duty hour, TAFB hour) that drives the figure on the cards, the sort and the colors; the details window shows the three values.
+
 ## 0.8
 - My account: hourly rate per credit hour, tax rate (%) and USD to CAD exchange rate, stored in the personal database of the user.
 - Pairings: average pay per day on each card, net pay x credit + per diems (US converted), without tax on the per diems; the details
