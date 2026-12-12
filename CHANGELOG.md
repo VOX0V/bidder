@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7
+- New `app/schema.yml`: single definition of every table and column of the bid database (position, key, name, type). The tables
+  are created from it and the code only uses keys, so renaming a column name in the file does not touch the code.
+- One name per value: the internal `t_*` columns are merged into the `trip_*` fields. The PDF "TOTAL FLT TIME" is the TAFB
+  (field `trip_tafb`, shown as TAFB everywhere, also on the Selection page). The calculated TAFB and "Trip flight time" are removed.
+- Pairings details: no more crew, effective period, exceptions, original text; "Dates" replaced by one start -> end line per
+  operating date (report of the first day to the end of the last duty, local times).
+- Breaking: the database layout changed; delete `bid.db` and import the PDF again.
+
 ## 0.6
 - New Pairings tab (between Monthly and Data): one card per pairing, rebuilt from the database like in the PDF; click opens the
   details (duty days, legs, hotel, layover, rest, original text) as a popup or a side panel.

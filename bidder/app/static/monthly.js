@@ -46,16 +46,16 @@
 
   function tripFilter(d) {
     var minCredit = num("f-credit"), maxDuty = num("f-duty"), minDays = num("f-min-days"), maxDays = num("f-max-days");
-    if (minCredit != null && (d.t_credit_min == null || d.t_credit_min < minCredit * 60)) return false;
-    if (maxDuty != null && (d.t_duty_min == null || d.t_duty_min > maxDuty * 60)) return false;
-    if (minDays != null && (d.t_days == null || d.t_days < minDays)) return false;
-    if (maxDays != null && (d.t_days == null || d.t_days > maxDays)) return false;
+    if (minCredit != null && (d.trip_credit == null || d.trip_credit < minCredit * 60)) return false;
+    if (maxDuty != null && (d.trip_duty == null || d.trip_duty > maxDuty * 60)) return false;
+    if (minDays != null && (d.trip_days == null || d.trip_days < minDays)) return false;
+    if (maxDays != null && (d.trip_days == null || d.trip_days > maxDays)) return false;
     var dest = $("f-dest").value.trim().toUpperCase();
-    if (dest && (d.t_airports || "").split(" ").indexOf(dest) < 0) return false;
+    if (dest && (d.trip_airports || "").split(" ").indexOf(dest) < 0) return false;
     var dow = $("f-dow").value;
-    if (dow && d.t_dow !== dow) return false;
-    if ($("f-layover").checked && !d.t_layover) return false;
-    if ($("f-usa").checked && !d.t_usa) return false;
+    if (dow && d.trip_dow !== dow) return false;
+    if ($("f-layover").checked && !d.trip_layover) return false;
+    if ($("f-usa").checked && !d.trip_usa) return false;
     return true;
   }
 
@@ -123,7 +123,7 @@
     visible.forEach(function (t) {
       var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : ""), t.label);
       band.type = "button";
-      band.title = t.t_id + " · " + t.t_start + (t.t_end && t.t_end !== t.t_start ? " → " + t.t_end : "");
+      band.title = t.trip_id + " · " + t.trip_start + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : "");
       band.style.left = (t.off * DAY_W + 1) + "px";
       band.style.width = (Math.min(t.span, axis.n - t.off) * DAY_W - 2) + "px";
       band.style.top = (t.lane * LANE_H + 2) + "px";
@@ -257,11 +257,11 @@
     $("detail").setAttribute("data-mode", mode);
     document.querySelector(".detail-box").setAttribute("aria-modal", mode === "popup" ? "true" : "false");
     trips = payload.trips.map(function (t, i) {
-      t.order = i; t.start = dayNumber(t.t_start); t.span = Math.max(1, t.t_days || 1);
+      t.order = i; t.start = dayNumber(t.trip_start); t.span = Math.max(1, t.trip_days || 1);
       return t;
     });
     var dows = [];
-    trips.forEach(function (t) { if (t.t_dow && dows.indexOf(t.t_dow) < 0) dows.push(t.t_dow); });
+    trips.forEach(function (t) { if (t.trip_dow && dows.indexOf(t.trip_dow) < 0) dows.push(t.trip_dow); });
     dows.sort().forEach(function (d) { var o = el("option", null, d); o.value = d; $("f-dow").appendChild(o); });
     $("sel-count").textContent = selected.size;
     axis = buildAxis();

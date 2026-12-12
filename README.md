@@ -1,4 +1,4 @@
-# bidder 0.6
+# bidder 0.7
 
 Web application that imports a bid package PDF into a shared database and shows it as a monthly
 table and as a data table (one row per leg), with trip filters and a per-user trip selection panel.
@@ -15,6 +15,8 @@ table and as a data table (one row per leg), with trip filters and a per-user tr
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
 - **Pairings**: one card per pairing (days, operating dates, route, duty, credit, TAFB, per diems, deadhead badge); click for the
   details day by day (legs, duty, hotel, layover). Popup or panel and the deadhead prefixes are set in the `pairings` section of the fields YAML.
+- **Database schema**: every table and column of `bid.db` is defined in `app/schema.yml` (position, key, real name, type).
+  The code and `fields.yml` use the keys; the real column names can be renamed in the file (then delete `bid.db` and import the PDF again).
 - **Administration** (admins only): import a bid package PDF (one row per leg and per operating date), purge the data, edit the imported fields (YAML: choose, rename, order).
 - **Accounts**: login, roles (admin/user), account management and security log, following the Logger 0.5.1 security model.
 - **Status API**: `GET /api/status` on a separate port (disabled by default).

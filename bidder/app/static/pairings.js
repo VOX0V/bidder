@@ -29,6 +29,15 @@
     return groups.map(function (g) { return g.month + " " + g.days.join(", "); }).join(" · ");
   }
 
+  var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  /* ("2027-01-13", "07:50") -> "Wed Jan 13, 07:50" */
+  function stamp(iso, time) {
+    var p = String(iso).split("-");
+    var wd = WEEKDAYS[new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]))).getUTCDay()];
+    return wd + " " + MONTHS[Number(p[1]) - 1] + " " + Number(p[2]) + (time ? ", " + time : "");
+  }
+
   function money(value) { return value == null ? "" : value.toFixed(2); }
 
   /* ---- list of pairings ---- */
@@ -70,15 +79,21 @@
     $("detail-msg").textContent = "";
     var summary = $("detail-summary");
     summary.replaceChildren();
-    [["Dates", dateList(d.dates)], ["Crew", d.crew], ["Effective period", d.effective], ["Route", d.route],
-     ["Flight time", dur(d.block)], ["Duty", dur(d.duty)], ["Credit", dur(d.credit)], ["Fatigue units", dur(d.fat)],
+    [["Route", d.route], ["Duty", dur(d.duty)], ["Credit", dur(d.credit)], ["Fatigue units", dur(d.fat)],
      ["TAFB", dur(d.tafb)], ["Meals US", money(d.meals_us)], ["Meals CAD", money(d.meals_cad)],
-     ["Deadhead legs", d.dh ? String(d.dh) : ""], ["Exceptions", d.exceptions]].forEach(function (item) {
+     ["Deadhead legs", d.dh ? String(d.dh) : ""]].forEach(function (item) {
       if (item[1] == null || item[1] === "") return;
       var box = el("div");
       box.appendChild(el("dt", null, item[0]));
       box.appendChild(el("dd", null, item[1]));
       summary.appendChild(box);
+    });
+    var occ = $("detail-occurrences");
+    occ.replaceChildren();
+    occ.appendChild(el("h4", null, "Start \u2192 End"));
+    d.occurrences.forEach(function (o) {
+      var end = o.end_date ? stamp(o.end_date, o.end_time) : "?";
+      occ.appendChild(el("p", "occurrence", stamp(o.start_date, o.start_time) + " \u2192 " + end));
     });
     var wrap = $("detail-duties");
     wrap.replaceChildren();
@@ -109,7 +124,6 @@
         wrap.appendChild(el("p", "layover", parts.join(" · ")));
       }
     });
-    $("detail-text").textContent = d.text || "";
   }
 
   function openDetail(id, trigger) {
@@ -118,8 +132,7 @@
     $("detail").hidden = false;
     $("detail-title").textContent = "";
     $("detail-msg").textContent = "Loading…";
-    ["detail-summary", "detail-duties"].forEach(function (n) { $(n).replaceChildren(); });
-    $("detail-text").textContent = "";
+    ["detail-summary", "detail-occurrences", "detail-duties"].forEach(function (n) { $(n).replaceChildren(); });
     $("detail-close").focus();
     fetch("/api/pairing?id=" + encodeURIComponent(id), { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })

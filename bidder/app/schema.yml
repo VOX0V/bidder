@@ -1,0 +1,89 @@
+# Database schema (appdata/db/bid.db). One entry per column of every table of the bid database.
+# The tables are created from this file; this file lives in the code (not editable from the app).
+#
+#   position   : order of the column in the table (unique per table)
+#   key        : stable identifier used by the code, by fields.yml and by the API. Never rename a key.
+#   name       : real name of the column in the database. Free to rename (then delete bid.db and import the PDF again).
+#   type       : text | integer | real
+#   primary_key: optional
+#   always     : stored at every import even when the field is not listed in fields.yml (needed by filters and tabs)
+#   label/kind : the column is a field offered in fields.yml; kind = text | longtext | int | duration (minutes) | bool | decimal
+#   note       : free description
+#   indexes    : keys of the indexed columns
+
+tables:
+  bid_rows:
+    name: bid_rows
+    indexes: [trip_key]
+    columns:
+      - {position: 1, key: id, name: id, type: integer, primary_key: true, note: "row number"}
+      - {position: 2, key: trip_key, name: trip_key, type: text, note: "trip id + operating date; groups the legs of one occurrence of a trip"}
+      - {position: 3, key: trip_id, name: trip_id, type: text, always: true, label: "Trip", kind: text}
+      - {position: 4, key: trip_start, name: date_pairing_start, type: text, always: true, label: "Start date", kind: text, note: "operating date of this occurrence of the trip"}
+      - {position: 5, key: trip_end, name: date_pairing_end, type: text, always: true, label: "End date", kind: text, note: "calculated"}
+      - {position: 6, key: trip_dow, name: trip_dow, type: text, always: true, label: "Weekday", kind: text, note: "weekday of the start date"}
+      - {position: 7, key: trip_pattern, name: trip_pattern, type: text, label: "Operating days", kind: text, note: "pattern of the trip header (e.g. ____5__)"}
+      - {position: 8, key: trip_crew, name: trip_crew, type: text, label: "Crew", kind: text}
+      - {position: 9, key: trip_effective, name: trip_effective, type: text, label: "Effective period", kind: text}
+      - {position: 10, key: trip_days, name: trip_days, type: integer, always: true, label: "Days", kind: int, note: "calculated"}
+      - {position: 11, key: trip_legs, name: trip_legs, type: integer, label: "Legs", kind: int, note: "calculated"}
+      - {position: 12, key: trip_route, name: trip_route, type: text, label: "Route", kind: text, note: "calculated"}
+      - {position: 13, key: trip_destinations, name: trip_destinations, type: text, note: "airports of the trip other than the first departure, space separated"}
+      - {position: 14, key: trip_airports, name: trip_airports, type: text, note: "every airport of the trip, space separated"}
+      - {position: 15, key: trip_layover, name: trip_layover, type: integer, note: "1 if the trip has a hotel stay, else 0"}
+      - {position: 16, key: trip_usa, name: trip_usa, type: integer, note: "1 if the trip has a segment in the USA (not provided by the PDF yet, always 0)"}
+      - {position: 17, key: trip_duty, name: trip_duty, type: integer, always: true, label: "Trip duty", kind: duration, note: "total duty time"}
+      - {position: 18, key: trip_credit, name: trip_credit, type: integer, always: true, label: "Trip credit", kind: duration}
+      - {position: 19, key: trip_fat, name: trip_fat, type: integer, label: "Trip fatigue units", kind: duration}
+      - {position: 20, key: trip_tafb, name: trip_tafb, type: integer, always: true, label: "TAFB", kind: duration, note: "total of the PDF (TOTAL FLT TIME): time away from base"}
+      - {position: 21, key: trip_meals_us, name: trip_meals_us, type: real, label: "Meals US", kind: decimal}
+      - {position: 22, key: trip_meals_cad, name: trip_meals_cad, type: real, label: "Meals CAD", kind: decimal}
+      - {position: 23, key: trip_exceptions, name: trip_exceptions, type: text, label: "Exceptions", kind: text}
+      - {position: 24, key: day_number, name: day_number, type: integer, label: "Day", kind: int}
+      - {position: 25, key: day_label, name: day_label, type: text, label: "Day X/Y", kind: text, note: "calculated"}
+      - {position: 26, key: duty_report, name: time_report, type: text, label: "Duty report", kind: text, note: "local time"}
+      - {position: 27, key: duty_end, name: time_end, type: text, label: "Duty end", kind: text, note: "local time"}
+      - {position: 28, key: duty_pre, name: duty_pre, type: integer, label: "Pre-duty", kind: duration}
+      - {position: 29, key: duty_block, name: duty_block, type: integer, label: "Duty flight time", kind: duration}
+      - {position: 30, key: duty_post, name: duty_post, type: integer, label: "Post-duty", kind: duration}
+      - {position: 31, key: duty_time, name: duty_time, type: integer, label: "Duty time", kind: duration}
+      - {position: 32, key: duty_credit, name: duty_credit, type: integer, label: "Duty credit", kind: duration}
+      - {position: 33, key: duty_credit_type, name: duty_credit_type, type: text, label: "Credit type", kind: text}
+      - {position: 34, key: duty_fat, name: duty_fat, type: integer, label: "Duty fatigue units", kind: duration}
+      - {position: 35, key: duty_hotel, name: duty_hotel, type: text, label: "Hotel after this duty", kind: text}
+      - {position: 36, key: duty_layover, name: duty_layover, type: integer, label: "Layover", kind: duration}
+      - {position: 37, key: duty_rest, name: duty_rest, type: integer, label: "Rest", kind: duration}
+      - {position: 38, key: leg_seq, name: leg_seq, type: integer, label: "Leg", kind: int, note: "calculated"}
+      - {position: 39, key: leg_date, name: leg_date, type: text, label: "Leg date", kind: text, note: "calculated"}
+      - {position: 40, key: leg_dow, name: leg_dow, type: text, label: "Leg weekday", kind: text, note: "calculated"}
+      - {position: 41, key: leg_flight, name: leg_flight, type: text, label: "Flight", kind: text}
+      - {position: 42, key: leg_deadhead, name: leg_deadhead, type: integer, label: "Deadhead", kind: bool, note: "flight code starting with a prefix of pairings.deadhead_prefixes"}
+      - {position: 43, key: leg_from, name: leg_from, type: text, label: "From", kind: text}
+      - {position: 44, key: leg_to, name: leg_to, type: text, label: "To", kind: text}
+      - {position: 45, key: leg_dep, name: leg_dep, type: text, label: "Departure", kind: text, note: "local time"}
+      - {position: 46, key: leg_arr, name: leg_arr, type: text, label: "Arrival", kind: text, note: "local time"}
+      - {position: 47, key: leg_block, name: leg_block, type: integer, label: "Leg block", kind: duration}
+      - {position: 48, key: leg_ground, name: leg_ground, type: integer, label: "Ground time", kind: duration}
+      - {position: 49, key: leg_credit, name: leg_credit, type: integer, label: "Leg credit", kind: duration}
+      - {position: 50, key: leg_aircraft, name: leg_aircraft, type: text, label: "Aircraft", kind: text}
+      - {position: 51, key: leg_crew, name: leg_crew, type: text, label: "Leg crew", kind: text}
+      - {position: 52, key: leg_text, name: leg_text, type: text, label: "Leg text", kind: text, note: "the original leg line"}
+      - {position: 53, key: trip_text, name: trip_text, type: text, label: "Trip text", kind: longtext, note: "the original trip text"}
+
+  pairings:
+    name: pairings
+    columns:
+      - {position: 1, key: pairing_id, name: pairing_id, type: text, primary_key: true, note: "trip id, one row per pairing"}
+      - {position: 2, key: sequence, name: sequence, type: integer, note: "order of the pairings in the PDF"}
+      - {position: 3, key: summary, name: summary, type: text, note: "JSON: data of the card in the Pairings tab"}
+      - {position: 4, key: detail, name: detail, type: text, note: "JSON: data of the details window (duties and legs)"}
+
+  uploads:
+    name: uploads
+    columns:
+      - {position: 1, key: id, name: id, type: integer, primary_key: true}
+      - {position: 2, key: filename, name: filename, type: text}
+      - {position: 3, key: uploaded_at, name: uploaded_at, type: text, note: "UTC, ISO 8601"}
+      - {position: 4, key: username, name: username, type: text}
+      - {position: 5, key: trips, name: trips, type: integer, note: "number of trip occurrences imported"}
+      - {position: 6, key: rows, name: rows, type: integer, note: "number of rows imported"}

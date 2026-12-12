@@ -28,13 +28,13 @@
     var body = $("rows"), sum = { credit: 0, block: 0, duty: 0 };
     body.replaceChildren();
     trips.forEach(function (t) {
-      sum.credit += t.t_credit_min || 0; sum.block += t.t_block_min || 0; sum.duty += t.t_duty_min || 0;
+      sum.credit += t.trip_credit || 0; sum.block += t.trip_tafb || 0; sum.duty += t.trip_duty || 0;
       var tr = document.createElement("tr");
-      cell(tr, t.t_id); cell(tr, (t.t_start || "") + (t.t_end && t.t_end !== t.t_start ? " → " + t.t_end : ""));
-      cell(tr, t.t_dow); cell(tr, t.t_days, "num");
-      cell(tr, window.bidder.minutes(t.t_credit_min), "num"); cell(tr, window.bidder.minutes(t.t_block_min), "num");
-      cell(tr, window.bidder.minutes(t.t_duty_min), "num"); cell(tr, t.t_dests);
-      cell(tr, t.t_layover ? "yes" : ""); cell(tr, t.t_usa ? "yes" : "");
+      cell(tr, t.trip_id); cell(tr, (t.trip_start || "") + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : ""));
+      cell(tr, t.trip_dow); cell(tr, t.trip_days, "num");
+      cell(tr, window.bidder.minutes(t.trip_credit), "num"); cell(tr, window.bidder.minutes(t.trip_tafb), "num");
+      cell(tr, window.bidder.minutes(t.trip_duty), "num"); cell(tr, t.trip_destinations);
+      cell(tr, t.trip_layover ? "yes" : ""); cell(tr, t.trip_usa ? "yes" : "");
       var td = document.createElement("td"); td.appendChild(removeButton(t.trip_key)); tr.appendChild(td);
       body.appendChild(tr);
     });
@@ -64,12 +64,12 @@
   }
 
   function exportCsv() {
-    var head = ["Trip", "Start", "End", "Weekday", "Days", "Credit", "Block", "Duty", "Destinations", "Layover", "USA"];
+    var head = ["Trip", "Start", "End", "Weekday", "Days", "Credit", "TAFB", "Duty", "Destinations", "Layover", "USA"];
     var lines = [head.map(csvCell).join(",")];
     trips.forEach(function (t) {
-      lines.push([t.t_id, t.t_start, t.t_end, t.t_dow, t.t_days, window.bidder.minutes(t.t_credit_min),
-        window.bidder.minutes(t.t_block_min), window.bidder.minutes(t.t_duty_min), t.t_dests,
-        t.t_layover ? "yes" : "", t.t_usa ? "yes" : ""].map(csvCell).join(","));
+      lines.push([t.trip_id, t.trip_start, t.trip_end, t.trip_dow, t.trip_days, window.bidder.minutes(t.trip_credit),
+        window.bidder.minutes(t.trip_tafb), window.bidder.minutes(t.trip_duty), t.trip_destinations,
+        t.trip_layover ? "yes" : "", t.trip_usa ? "yes" : ""].map(csvCell).join(","));
     });
     var blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");

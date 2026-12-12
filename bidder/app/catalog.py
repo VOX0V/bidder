@@ -15,56 +15,10 @@ from flask import current_app
 MAX_YAML_BYTES = 256 * 1024
 
 # (field, default label, kind, note) ; kinds: text, longtext, int, duration (minutes), bool
-CATALOG = [
-    ("trip_id", "Trip", "text", ""),
-    ("trip_start", "Start date", "text", "operating date of this occurrence of the trip"),
-    ("trip_end", "End date", "text", "calculated"),
-    ("trip_dow", "Weekday", "text", "weekday of the start date"),
-    ("trip_pattern", "Operating days", "text", "pattern of the trip header (e.g. ____5__)"),
-    ("trip_crew", "Crew", "text", ""),
-    ("trip_effective", "Effective period", "text", ""),
-    ("trip_days", "Days", "int", "calculated"),
-    ("trip_legs", "Legs", "int", "calculated"),
-    ("trip_route", "Route", "text", "calculated"),
-    ("trip_block", "Trip flight time", "duration", "total flight time"),
-    ("trip_duty", "Trip duty", "duration", "total duty time"),
-    ("trip_credit", "Trip credit", "duration", ""),
-    ("trip_fat", "Trip fatigue units", "duration", ""),
-    ("trip_tafb", "TAFB", "duration", "calculated: report of the first day to the end of the last duty"),
-    ("trip_meals_us", "Meals US", "decimal", ""),
-    ("trip_meals_cad", "Meals CAD", "decimal", ""),
-    ("trip_exceptions", "Exceptions", "text", ""),
-    ("day_number", "Day", "int", ""),
-    ("day_label", "Day X/Y", "text", "calculated"),
-    ("duty_report", "Duty report", "text", "local time"),
-    ("duty_end", "Duty end", "text", "local time"),
-    ("duty_pre", "Pre-duty", "duration", ""),
-    ("duty_block", "Duty flight time", "duration", ""),
-    ("duty_post", "Post-duty", "duration", ""),
-    ("duty_time", "Duty time", "duration", ""),
-    ("duty_credit", "Duty credit", "duration", ""),
-    ("duty_credit_type", "Credit type", "text", ""),
-    ("duty_fat", "Duty fatigue units", "duration", ""),
-    ("duty_hotel", "Hotel after this duty", "text", ""),
-    ("duty_layover", "Layover", "duration", ""),
-    ("duty_rest", "Rest", "duration", ""),
-    ("leg_seq", "Leg", "int", "calculated"),
-    ("leg_date", "Leg date", "text", "calculated"),
-    ("leg_dow", "Leg weekday", "text", "calculated"),
-    ("leg_flight", "Flight", "text", ""),
-    ("leg_deadhead", "Deadhead", "bool", "flight code starting with a prefix of pairings.deadhead_prefixes"),
-    ("leg_from", "From", "text", ""),
-    ("leg_to", "To", "text", ""),
-    ("leg_dep", "Departure", "text", "local time"),
-    ("leg_arr", "Arrival", "text", "local time"),
-    ("leg_block", "Leg block", "duration", ""),
-    ("leg_ground", "Ground time", "duration", ""),
-    ("leg_credit", "Leg credit", "duration", ""),
-    ("leg_aircraft", "Aircraft", "text", ""),
-    ("leg_crew", "Leg crew", "text", ""),
-    ("leg_text", "Leg text", "text", "the original leg line"),
-    ("trip_text", "Trip text", "longtext", "the original trip text"),
-]
+from . import schema
+
+# Fields offered in fields.yml: the columns of bid_rows that have a label (defined in schema.yml).
+CATALOG = [(c.key, c.label, c.kind, c.note) for c in schema.table("bid_rows").columns if c.label]
 KNOWN = {k: (label, kind, note) for k, label, kind, note in CATALOG}
 
 HEADER = """# bidder: fields imported and shown in the data tab (one row per leg).

@@ -11,8 +11,11 @@ import time
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
+from . import schema
 from .db import accounts_connect, bid_db_path
 from .seclog import utc_iso
+
+_UP = schema.table("uploads")
 
 STATUS_PORT = 8001
 CACHE_SECONDS = 30
@@ -74,7 +77,7 @@ def _collect(now):
     bid = _readonly(bid_db_path())
     if bid is not None:
         try:
-            last_upload = bid.execute("SELECT MAX(uploaded_at) FROM uploads").fetchone()[0]
+            last_upload = bid.execute(f"SELECT MAX({_UP.n('uploaded_at')}) FROM {_UP.name}").fetchone()[0]
         except sqlite3.Error:
             pass
         finally:

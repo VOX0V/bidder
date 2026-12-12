@@ -169,23 +169,25 @@ def to_minutes(text):
     return int(h) * 60 + int(m)
 
 
-def compute_tafb(trip, legs):
-    """Time away from base: report of the first duty to the end of the last duty (local times), in minutes."""
+def duty_window(trip, legs):
+    """Start and end of a trip, in local times: (day offset, "HH:MM", day offset, "HH:MM") or None.
+
+    Start = report of the first duty, end = end of the last duty. Offsets are in days from the operating date.
+    """
     if not legs:
         return None
     report, end = trip["duties"][0].get("report"), trip["duties"][-1].get("end")
     if not report or not end:
         return None
-    start = (legs[0]["day"] - 1) * 1440 + to_minutes(report)
+    start_offset = legs[0]["day"] - 1
     if to_minutes(report) > to_minutes(legs[0]["dep_time"]):
-        start -= 1440                                   # report the evening before the first departure
-    last_arr = (legs[-1]["day"] - 1) * 1440 + to_minutes(legs[-1]["arr_time"])
-    if to_minutes(legs[-1]["arr_time"]) < to_minutes(legs[-1]["dep_time"]):
-        last_arr += 1440                                # arrival after midnight
-    end_total = (legs[-1]["day"] - 1) * 1440 + to_minutes(end)
-    while end_total < last_arr:
+        start_offset -= 1                               # report the evening before the first departure
+    last = legs[-1]
+    arrival = to_minutes(last["arr_time"]) + (1440 if to_minutes(last["arr_time"]) < to_minutes(last["dep_time"]) else 0)
+    end_total = to_minutes(end)
+    while end_total < arrival:
         end_total += 1440                               # duty ends after midnight
-    return end_total - start
+    return start_offset, report, last["day"] - 1 + end_total // 1440, end
 
 
 def build_rows(trips, prefixes):
@@ -209,7 +211,7 @@ def build_rows(trips, prefixes):
             no_totals += 1
         elif sum(d.get("time") or 0 for d in t["duties"]) != t["tot"][1]:
             bad_totals += 1
-        tot = t["tot"] or [None] * 4
+        tafb, duty_total, credit_total, fat_total = t["tot"] or [None] * 4     # "TOTAL FLT TIME" of the PDF is the TAFB
         meals_us, meals_cad = t["meals"] or (None, None)
         first_from = legs[0]["dep"] if legs else None
         airports, dests = [], []
@@ -221,12 +223,18 @@ def build_rows(trips, prefixes):
                     dests.append(code)
         route = "-".join([first_from] + [lg["arr"] for lg in legs]) if legs else None
         layover = 1 if any(d.get("hotel") for d in t["duties"]) else 0
-        tafb = compute_tafb(t, legs)
-        raw = "\n".join(t["raw"])
-        summary = dict(id=t["id"], days=n_days, dates=[d.isoformat() for d in dates], route=route, crew=t["crew"],
-                       block=tot[0], duty=tot[1], credit=tot[2], fat=tot[3], tafb=tafb, meals_us=meals_us,
-                       meals_cad=meals_cad, dh=sum(1 for lg in legs if lg["dh"]), exceptions=t["exceptions"] or None)
-        detail = dict(summary, effective=f"{t['start'].isoformat()} \u2192 {t['end'].isoformat()}", text=raw, duties=[
+        window = duty_window(t, legs)
+        occurrences = []
+        for d0 in dates:
+            if window:
+                occurrences.append(dict(start_date=(d0 + dt.timedelta(days=window[0])).isoformat(), start_time=window[1],
+                                        end_date=(d0 + dt.timedelta(days=window[2])).isoformat(), end_time=window[3]))
+            else:
+                occurrences.append(dict(start_date=d0.isoformat(), start_time=None, end_date=None, end_time=None))
+        summary = dict(id=t["id"], days=n_days, dates=[d.isoformat() for d in dates], occurrences=occurrences,
+                       route=route, duty=duty_total, credit=credit_total, fat=fat_total, tafb=tafb,
+                       meals_us=meals_us, meals_cad=meals_cad, dh=sum(1 for lg in legs if lg["dh"]))
+        detail = dict(summary, duties=[
             dict(day=duty["legs"][0]["day"] if duty["legs"] else None, report=duty["report"], end=duty.get("end"),
                  pre=duty["pre"], block=duty.get("block"), post=duty.get("post"), time=duty.get("time"),
                  credit=duty.get("credit"), credit_type=duty.get("credit_type"), fat=duty.get("fat"),
@@ -236,16 +244,16 @@ def build_rows(trips, prefixes):
                             aircraft=lg["aircraft"], crew=lg["crew"], day=lg["day"]) for lg in duty["legs"]])
             for duty in t["duties"]])
         pairings.append((summary, detail))
+        raw = "\n".join(t["raw"])
         for d0 in dates:
             end = d0 + dt.timedelta(days=n_days - 1)
             common = dict(
-                trip_key=f"{t['id']}|{d0.isoformat()}", t_id=t["id"], t_start=d0.isoformat(), t_end=end.isoformat(),
-                t_dow=WEEKDAYS[d0.weekday()], t_days=n_days, t_credit_min=tot[2], t_block_min=tot[0], t_duty_min=tot[1],
-                t_dests=" ".join(dests), t_airports=" ".join(airports), t_layover=layover, t_usa=0,
-                trip_id=t["id"], trip_start=d0.isoformat(), trip_end=end.isoformat(), trip_dow=WEEKDAYS[d0.weekday()],
-                trip_pattern=t["dow"], trip_crew=t["crew"], trip_effective=f"{t['start'].isoformat()} \u2192 {t['end'].isoformat()}",
-                trip_days=n_days, trip_legs=len(legs), trip_route=route, trip_block=tot[0], trip_duty=tot[1],
-                trip_credit=tot[2], trip_fat=tot[3], trip_tafb=tafb, trip_meals_us=meals_us, trip_meals_cad=meals_cad,
+                trip_key=f"{t['id']}|{d0.isoformat()}", trip_id=t["id"], trip_start=d0.isoformat(), trip_end=end.isoformat(),
+                trip_dow=WEEKDAYS[d0.weekday()], trip_pattern=t["dow"], trip_crew=t["crew"],
+                trip_effective=f"{t['start'].isoformat()} \u2192 {t['end'].isoformat()}", trip_days=n_days,
+                trip_legs=len(legs), trip_route=route, trip_destinations=" ".join(dests), trip_airports=" ".join(airports),
+                trip_layover=layover, trip_usa=0, trip_tafb=tafb, trip_duty=duty_total, trip_credit=credit_total,
+                trip_fat=fat_total, trip_meals_us=meals_us, trip_meals_cad=meals_cad,
                 trip_exceptions=t["exceptions"] or None, trip_text=raw)
             if not legs:
                 rows.append(common)

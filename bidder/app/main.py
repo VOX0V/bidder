@@ -32,10 +32,10 @@ def api_pairings():
 @main_bp.route("/api/pairing")
 @login_required
 def api_pairing():
-    t_id = request.args.get("id", "")
-    if not PAIRING_ID_RE.fullmatch(t_id):
+    pairing_id = request.args.get("id", "")
+    if not PAIRING_ID_RE.fullmatch(pairing_id):
         return jsonify({"error": "Invalid pairing id."}), 400
-    detail = bids.pairing_detail(t_id)
+    detail = bids.pairing_detail(pairing_id)
     if detail is None:
         return jsonify({"error": "Pairing not found."}), 404
     return jsonify(detail)
