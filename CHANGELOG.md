@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4
+- Monthly tab: click a day in the header to mark it OFF or ON. OFF days are saved per user (table `off_days` in
+  `users/<username>/<username>_bid.db`), shown in red, and every trip that touches an OFF day is hidden.
+- Fix: the trip popup stayed open after Close (the rule that shows it overrode the `hidden` attribute).
+
 ## 0.3
 - New Monthly tab, now the home page: calendar of the month with trip bands, filters moved here from the Data tab, trip details
   (popup or side panel) with a selection star, selected trips highlighted.

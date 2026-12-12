@@ -59,6 +59,8 @@ textarea.code { min-height:60vh; font:13px/1.5 ui-monospace, "SF Mono", Menlo, C
 .mt-scroll[hidden] { display:none; }
 .mt-inner { position:relative; width:max-content; }
 .mt-head { display:grid; position:sticky; top:0; z-index:3; background:var(--panel); border-bottom:1px solid var(--line); }
+button.mt-day { margin:0; font:inherit; cursor:pointer; background:none; border:0; border-left:1px solid var(--line); border-radius:0; width:100%; }
+button.mt-day:hover { background:var(--flash); }
 .mt-day { text-align:center; font-size:11px; line-height:1.2; padding:4px 0; border-left:1px solid var(--line); color:var(--muted); }
 .mt-day strong { display:block; font-size:14px; color:var(--ink); font-weight:600; }
 .mt-day.we, .mt-day.we strong { color:var(--acc); }
@@ -70,7 +72,7 @@ textarea.code { min-height:60vh; font:13px/1.5 ui-monospace, "SF Mono", Menlo, C
 .mt-band:hover { background:var(--flash); }
 .mt-band.sel { background:var(--acc); color:var(--acc-ink); font-weight:600; }
 /* Trip details: popup or side panel (monthly.details in fields.yml) */
-.detail[hidden] { display:none; }
+.detail[hidden], .detail[data-mode][hidden] { display:none !important; }
 .detail[data-mode="popup"] { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; padding:16px; }
 .detail[data-mode="popup"] .detail-box { width:min(760px, 100%); max-height:100%; }
 .detail[data-mode="panel"] { position:fixed; top:0; right:0; bottom:0; z-index:50; width:min(520px, 100vw); }
@@ -83,3 +85,7 @@ textarea.code { min-height:60vh; font:13px/1.5 ui-monospace, "SF Mono", Menlo, C
 .summary dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
 h4 { margin:14px 0 6px; font-size:13px; }
 pre.rawtext { margin:0; padding:10px; overflow:auto; max-height:260px; background:var(--bg); border:1px solid var(--line); border-radius:6px; font:12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.mt-day.off, .mt-day.off strong { color:var(--danger); }
+.mt-day.off::after { content:"OFF"; display:block; font-size:9px; font-weight:700; color:var(--danger); }
+.mt-col.off { background:color-mix(in srgb, var(--danger) 16%, transparent); }
+.detail[data-mode="popup"] .day-box { width:min(360px, 100%); }

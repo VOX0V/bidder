@@ -29,5 +29,13 @@
     <pre id="detail-text" class="rawtext"></pre>
   </div>
 </div>
+<div id="day-dialog" class="detail" data-mode="popup" hidden>
+  <div class="detail-box day-box" role="dialog" aria-modal="true" aria-labelledby="day-title">
+    <div class="detail-top"><h3 id="day-title"></h3></div>
+    <p id="day-status"></p>
+    <p id="day-msg" role="status" class="muted"></p>
+    <p><button id="day-toggle" class="btn" type="button"></button> <button id="day-close" class="btn secondary" type="button">Close</button></p>
+  </div>
+</div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('monthly.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}

@@ -25,6 +25,7 @@ def data_page():
 def api_monthly():
     payload = bids.monthly_payload()
     payload["selected"] = userdata.selected_keys()
+    payload["off_days"] = userdata.off_days()
     return jsonify(payload)
 
 
@@ -51,6 +52,7 @@ def selection_page():
 def api_data():
     payload = bids.data_payload()
     payload["selected"] = userdata.selected_keys()
+    payload["off_days"] = userdata.off_days()
     return jsonify(payload)
 
 
@@ -73,3 +75,16 @@ def api_selection_set():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"selected": body["selected"]})
+
+
+@main_bp.route("/api/off-day", methods=["POST"])
+@login_required
+def api_off_day_set():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get("off"), bool):
+        return jsonify({"error": "Invalid request."}), 400
+    try:
+        userdata.set_off_day(body.get("day"), body["off"])
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"off": body["off"]})

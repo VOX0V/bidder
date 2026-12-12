@@ -4,7 +4,7 @@
   var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), axis = null, openKey = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), axis = null, openKey = null, openDay = null, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -17,6 +17,16 @@
   function dateOf(n) { return new Date(n * 86400000); }
 
   function two(n) { return String(n).padStart(2, "0"); }
+
+  function dayText(n) {
+    var d = dateOf(n);
+    return d.getUTCFullYear() + "-" + two(d.getUTCMonth() + 1) + "-" + two(d.getUTCDate());
+  }
+
+  function touchesOff(t) {
+    for (var i = t.start; i < t.start + t.span; i++) if (offDays.has(i)) return true;
+    return false;
+  }
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -68,8 +78,11 @@
     head.style.gridTemplateColumns = "repeat(" + axis.n + ", " + DAY_W + "px)";
     for (var i = 0; i < axis.n; i++) {
       var d = dateOf(axis.first + i), wd = d.getUTCDay();
-      var cell = el("div", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (d.getUTCDate() === 1 ? " m1" : ""));
-      cell.title = d.getUTCFullYear() + "-" + two(d.getUTCMonth() + 1) + "-" + two(d.getUTCDate());
+      let n = axis.first + i;
+      var cell = el("button", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (d.getUTCDate() === 1 ? " m1" : "") + (offDays.has(n) ? " off" : ""));
+      cell.type = "button";
+      cell.title = dayText(n) + (offDays.has(n) ? " (OFF)" : "");
+      cell.addEventListener("click", function () { openDayDialog(n, cell); });
       cell.appendChild(el("span", null, DOW[wd]));
       cell.appendChild(el("strong", null, two(d.getUTCDate())));
       head.appendChild(cell);
@@ -88,7 +101,8 @@
     var body = $("mt-body");
     body.replaceChildren();
     var placed = trips.filter(function (t) { return t.start != null && t.start - axis.first < axis.n; });
-    var visible = placed.filter(tripFilter);
+    var matching = placed.filter(tripFilter);
+    var visible = matching.filter(function (t) { return !touchesOff(t); });
     visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
     var laneEnd = [];
     visible.forEach(function (t) {
@@ -101,7 +115,7 @@
     body.style.height = (Math.max(1, laneEnd.length) * LANE_H + 4) + "px";
     for (var i = 0; i < axis.n; i++) {
       var wd = dateOf(axis.first + i).getUTCDay();
-      var col = el("div", "mt-col" + (wd === 0 || wd === 6 ? " we" : ""));
+      var col = el("div", "mt-col" + (wd === 0 || wd === 6 ? " we" : "") + (offDays.has(axis.first + i) ? " off" : ""));
       col.style.left = i * DAY_W + "px";
       col.style.width = DAY_W + "px";
       body.appendChild(col);
@@ -117,7 +131,8 @@
       band.addEventListener("click", function () { openDetail(t.trip_key, band); });
       body.appendChild(band);
     });
-    $("counts").textContent = visible.length + " of " + trips.length + " trips shown";
+    var hidden = matching.length - visible.length;
+    $("counts").textContent = visible.length + " of " + trips.length + " trips shown" + (hidden ? " (" + hidden + " hidden by OFF days)" : "");
     $("sel-count").textContent = selected.size;
     var skipped = trips.length - placed.length;
     if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
@@ -194,10 +209,48 @@
     lastFocus = null;
   }
 
+  /* ---- OFF days: a day marked OFF hides every trip that touches it ---- */
+
+  function updateDayDialog() {
+    var off = openDay != null && offDays.has(openDay);
+    $("day-status").textContent = off ? "This day is OFF: trips that touch it are hidden." : "This day is ON.";
+    $("day-toggle").textContent = off ? "Set ON" : "Set OFF";
+  }
+
+  function openDayDialog(n, trigger) {
+    openDay = n;
+    lastFocus = trigger || document.activeElement;
+    var d = dateOf(n);
+    $("day-title").textContent = DOW[d.getUTCDay()] + " " + dayText(n);
+    $("day-msg").textContent = "";
+    updateDayDialog();
+    $("day-dialog").hidden = false;
+    $("day-toggle").focus();
+  }
+
+  function closeDayDialog() {
+    $("day-dialog").hidden = true;
+    openDay = null;
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    lastFocus = null;
+  }
+
+  function toggleOff() {
+    if (openDay == null) return;
+    var n = openDay, want = !offDays.has(n);
+    window.bidder.send("/api/off-day", { day: dayText(n), off: want }).then(function (r) {
+      if (!r.ok) throw new Error("save failed");
+      if (want) offDays.add(n); else offDays.delete(n);
+      buildHead(); render(); updateDayDialog();
+      $("day-msg").textContent = "";
+    }).catch(function () { $("day-msg").textContent = "Could not save the day."; });
+  }
+
   /* ---- start ---- */
 
   function init(payload) {
     payload.selected.forEach(function (k) { selected.add(k); });
+    (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
     if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " · " + payload.last_upload.uploaded_at + " UTC";
     var mode = payload.details === "panel" ? "panel" : "popup";
@@ -232,13 +285,18 @@
     });
   }
 
+  $("day-toggle").addEventListener("click", toggleOff);
+  $("day-close").addEventListener("click", closeDayDialog);
+  $("day-dialog").addEventListener("click", function (event) { if (event.target === $("day-dialog")) closeDayDialog(); });
   $("detail-close").addEventListener("click", closeDetail);
   $("detail-star").addEventListener("click", function () { if (openKey != null) toggle(openKey); });
   $("detail").addEventListener("click", function (event) {
     if (event.target === $("detail") && $("detail").getAttribute("data-mode") === "popup") closeDetail();
   });
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !$("detail").hidden) closeDetail();
+    if (event.key !== "Escape") return;
+    if (!$("day-dialog").hidden) closeDayDialog();
+    else if (!$("detail").hidden) closeDetail();
   });
 
   fetch("/api/monthly", { credentials: "same-origin" })
