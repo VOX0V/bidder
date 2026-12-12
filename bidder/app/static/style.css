@@ -89,3 +89,17 @@ pre.rawtext { margin:0; padding:10px; overflow:auto; max-height:260px; backgroun
 .mt-day.off::after { content:"OFF"; display:block; font-size:9px; font-weight:700; color:var(--danger); }
 .mt-col.off { background:color-mix(in srgb, var(--danger) 16%, transparent); }
 .detail[data-mode="popup"] .day-box { width:min(360px, 100%); }
+
+/* Pairings tab */
+.pairings { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
+.pairing { text-align:left; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:10px 12px; cursor:pointer; font:inherit; }
+.pairing:hover, .pairing:focus-visible { border-color:var(--acc); }
+.p-head { display:flex; gap:8px; align-items:baseline; }
+.p-head strong { font-size:16px; }
+.p-dates { margin:4px 0; }
+.p-route { overflow-wrap:anywhere; }
+.p-stats { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; }
+.p-stat small { display:block; font-size:11px; color:var(--muted); }
+.badge { background:var(--acc); color:var(--acc-ink); border-radius:4px; padding:0 6px; font-size:11px; font-weight:700; }
+tr.dh-leg td { color:var(--acc); font-weight:600; }
+p.layover { margin:6px 0 14px; font-weight:600; }

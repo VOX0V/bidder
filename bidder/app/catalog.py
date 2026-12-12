@@ -6,6 +6,7 @@ Internal columns used by the filters and the selection panel are always stored (
 """
 import json
 import os
+import re
 from pathlib import Path
 
 import yaml
@@ -29,6 +30,7 @@ CATALOG = [
     ("trip_duty", "Trip duty", "duration", "total duty time"),
     ("trip_credit", "Trip credit", "duration", ""),
     ("trip_fat", "Trip fatigue units", "duration", ""),
+    ("trip_tafb", "TAFB", "duration", "calculated: report of the first day to the end of the last duty"),
     ("trip_meals_us", "Meals US", "decimal", ""),
     ("trip_meals_cad", "Meals CAD", "decimal", ""),
     ("trip_exceptions", "Exceptions", "text", ""),
@@ -50,6 +52,7 @@ CATALOG = [
     ("leg_date", "Leg date", "text", "calculated"),
     ("leg_dow", "Leg weekday", "text", "calculated"),
     ("leg_flight", "Flight", "text", ""),
+    ("leg_deadhead", "Deadhead", "bool", "flight code starting with a prefix of pairings.deadhead_prefixes"),
     ("leg_from", "From", "text", ""),
     ("leg_to", "To", "text", ""),
     ("leg_dep", "Departure", "text", "local time"),
@@ -77,11 +80,17 @@ HEADER = """# bidder: fields imported and shown in the data tab (one row per leg
 #   band    : trip fields shown in each band, joined by a space (trip_* fields only, see "Available fields")
 #   details : how a trip opens when clicked: popup or panel
 # A field shown in a band must also be listed in fields (otherwise it is not imported and nothing is shown).
+#
+# pairings: options of the Pairings tab and of the import. Optional.
+#   details           : how a pairing opens when clicked: popup or panel
+#   deadhead_prefixes : a flight whose code starts with one of these prefixes is a deadhead (applied at import)
 """
 
 MONTHLY_DEFAULT = {"band": ["trip_id"], "details": "popup"}
 BAND_FIELDS = [k for k, _l, kind, _n in CATALOG if k.startswith("trip_") and kind != "longtext"]
 DETAILS_MODES = ("popup", "panel")
+PAIRINGS_DEFAULT = {"details": "popup", "deadhead_prefixes": ["AC_", "QK_"]}
+PREFIX_RE = re.compile(r"[A-Za-z0-9_]{1,20}")
 
 
 def default_yaml():
@@ -95,6 +104,12 @@ def default_yaml():
     for key in MONTHLY_DEFAULT["band"]:
         out.append(f"    - {key}")
     out.append(f"  details: {MONTHLY_DEFAULT['details']}")
+    out.append("")
+    out.append("pairings:")
+    out.append(f"  details: {PAIRINGS_DEFAULT['details']}")
+    out.append("  deadhead_prefixes:")
+    for prefix in PAIRINGS_DEFAULT["deadhead_prefixes"]:
+        out.append(f"    - {prefix}")
     out.append("")
     return "\n".join(out)
 
@@ -131,6 +146,24 @@ def _parse_monthly(raw):
     return (None, errors) if errors else ({"band": list(band), "details": details}, [])
 
 
+def _parse_pairings(raw):
+    """Return (options of the Pairings tab and of the import, errors)."""
+    if raw is None:
+        return dict(PAIRINGS_DEFAULT), []
+    if not isinstance(raw, dict) or set(raw) - {"details", "deadhead_prefixes"}:
+        return None, ["pairings: a mapping with the keys details and deadhead_prefixes is expected."]
+    errors = []
+    details = raw.get("details", PAIRINGS_DEFAULT["details"])
+    if details not in DETAILS_MODES:
+        errors.append("pairings.details: popup or panel expected.")
+    prefixes = raw.get("deadhead_prefixes", PAIRINGS_DEFAULT["deadhead_prefixes"])
+    if isinstance(prefixes, str):
+        prefixes = [prefixes]
+    if not isinstance(prefixes, list) or not all(isinstance(p, str) and PREFIX_RE.fullmatch(p) for p in prefixes):
+        errors.append("pairings.deadhead_prefixes: a list of flight code prefixes (letters, digits, underscore) is expected.")
+    return (None, errors) if errors else ({"details": details, "deadhead_prefixes": list(prefixes)}, [])
+
+
 def parse_config(text):
     """Return (configuration, errors)."""
     if len(text.encode("utf-8")) > MAX_YAML_BYTES:
@@ -142,9 +175,11 @@ def parse_config(text):
         return None, [f"Invalid YAML: {exc}"]
     if data is None:
         data = {}
-    if not isinstance(data, dict) or set(data) - {"fields", "monthly"}:
-        return None, ["The root must be a mapping with the keys fields and, optionally, monthly."]
+    if not isinstance(data, dict) or set(data) - {"fields", "monthly", "pairings"}:
+        return None, ["The root must be a mapping with the keys fields and, optionally, monthly and pairings."]
     _monthly, monthly_errors = _parse_monthly(data.get("monthly"))
+    _pairings, pairings_errors = _parse_pairings(data.get("pairings"))
+    monthly_errors = monthly_errors + pairings_errors
     items = data.get("fields")
     if items is None:
         return (None, monthly_errors) if monthly_errors else (_default_cfg(), [])
@@ -225,3 +260,17 @@ def load_monthly():
         return dict(MONTHLY_DEFAULT), "Invalid YAML."
     monthly, _errors = _parse_monthly(data.get("monthly"))
     return monthly, None
+
+
+def load_pairings():
+    """Return (options of the Pairings tab and of the import, error message or None). Invalid file: defaults."""
+    text = read_yaml_text()
+    cfg, errors = parse_config(text)
+    if errors:
+        return dict(PAIRINGS_DEFAULT), " ".join(errors)
+    try:
+        data = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return dict(PAIRINGS_DEFAULT), "Invalid YAML."
+    pairings, _errors = _parse_pairings(data.get("pairings"))
+    return pairings, None

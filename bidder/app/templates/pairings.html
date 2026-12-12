@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Pairings · bidder{% endblock %}
+{% block content %}
+<div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span></div>
+<p id="msg" role="status" class="muted"></p>
+<div id="pairings" class="pairings"></div>
+<div id="detail" class="detail" data-mode="popup" hidden>
+  <div class="detail-box" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="detail-top"><h3 id="detail-title"></h3>
+      <span><button id="detail-close" class="btn secondary" type="button">Close</button></span></div>
+    <p id="detail-msg" role="status" class="muted"></p>
+    <dl id="detail-summary" class="summary"></dl>
+    <div id="detail-duties"></div>
+    <h4>Original trip text</h4>
+    <pre id="detail-text" class="rawtext"></pre>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('pairings.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}

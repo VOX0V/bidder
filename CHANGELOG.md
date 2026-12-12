@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6
+- New Pairings tab (between Monthly and Data): one card per pairing, rebuilt from the database like in the PDF; click opens the
+  details (duty days, legs, hotel, layover, rest, original text) as a popup or a side panel.
+- Per diems (Meals US/CAD), TAFB (report of the first day to the end of the last duty, local times) and deadhead marker.
+- `pairings` section in the fields YAML: `details` (popup or panel) and `deadhead_prefixes` (default `AC_`, `QK_`).
+- New catalog fields `trip_tafb` and `leg_deadhead`. New table `pairings`, filled at import.
+- To get the new fields in the Data tab, restore the default configuration on the Admin page (or add them to the YAML), then import the PDF again.
+
 ## 0.5
 - The .bbv import is replaced by the import of the bid package PDF (Admin page). The PDF reader lives in its own module,
   `app/pdf_import.py`, so a layout change only requires fixing that file.

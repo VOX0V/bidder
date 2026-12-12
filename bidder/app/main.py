@@ -1,4 +1,6 @@
 """Pages and JSON routes for the shared bid data and the user's selection."""
+import re
+
 from flask import Blueprint, jsonify, render_template, request
 
 from . import bids, userdata
@@ -6,12 +8,37 @@ from .auth import login_required
 from .userdata import KEY_RE
 
 main_bp = Blueprint("main", __name__)
+PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
 
 
 @main_bp.route("/")
 @login_required
 def home():
     return render_template("monthly.html")
+
+
+@main_bp.route("/pairings")
+@login_required
+def pairings_page():
+    return render_template("pairings.html")
+
+
+@main_bp.route("/api/pairings")
+@login_required
+def api_pairings():
+    return jsonify(bids.pairings_payload())
+
+
+@main_bp.route("/api/pairing")
+@login_required
+def api_pairing():
+    t_id = request.args.get("id", "")
+    if not PAIRING_ID_RE.fullmatch(t_id):
+        return jsonify({"error": "Invalid pairing id."}), 400
+    detail = bids.pairing_detail(t_id)
+    if detail is None:
+        return jsonify({"error": "Pairing not found."}), 404
+    return jsonify(detail)
 
 
 @main_bp.route("/data")

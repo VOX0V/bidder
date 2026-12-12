@@ -164,13 +164,35 @@ def operating_dates(trip):
     return dates
 
 
-def hhmm(s):
-    return s or None
+def to_minutes(text):
+    h, m = text.split(":")
+    return int(h) * 60 + int(m)
 
 
-def build_rows(trips):
-    """One dict per leg and per operating date (one per date when a trip has no leg). Returns (rows, notes)."""
-    rows, weekday_gaps, bad_dates, no_date, bad_totals, no_totals = [], 0, 0, 0, 0, 0
+def compute_tafb(trip, legs):
+    """Time away from base: report of the first duty to the end of the last duty (local times), in minutes."""
+    if not legs:
+        return None
+    report, end = trip["duties"][0].get("report"), trip["duties"][-1].get("end")
+    if not report or not end:
+        return None
+    start = (legs[0]["day"] - 1) * 1440 + to_minutes(report)
+    if to_minutes(report) > to_minutes(legs[0]["dep_time"]):
+        start -= 1440                                   # report the evening before the first departure
+    last_arr = (legs[-1]["day"] - 1) * 1440 + to_minutes(legs[-1]["arr_time"])
+    if to_minutes(legs[-1]["arr_time"]) < to_minutes(legs[-1]["dep_time"]):
+        last_arr += 1440                                # arrival after midnight
+    end_total = (legs[-1]["day"] - 1) * 1440 + to_minutes(end)
+    while end_total < last_arr:
+        end_total += 1440                               # duty ends after midnight
+    return end_total - start
+
+
+def build_rows(trips, prefixes):
+    """Rows (one per leg and per operating date), pairings (one per trip) and check notes."""
+    rows, pairings = [], []
+    weekday_gaps = bad_dates = no_date = bad_totals = no_totals = 0
+    prefixes = tuple(prefixes)
     for t in trips:
         dates = operating_dates(t)
         allowed = {int(c) - 1 for c in t["dow"] if c.isdigit()}
@@ -180,6 +202,8 @@ def build_rows(trips):
         elif any(not (t["start"] <= d <= t["end"]) or d.weekday() not in allowed for d in dates):
             bad_dates += 1
         legs = [lg for duty in t["duties"] for lg in duty["legs"]]
+        for lg in legs:
+            lg["dh"] = bool(prefixes) and lg["flight"].startswith(prefixes)
         n_days = max((lg["day"] for lg in legs), default=1)
         if t["tot"] is None:
             no_totals += 1
@@ -197,7 +221,21 @@ def build_rows(trips):
                     dests.append(code)
         route = "-".join([first_from] + [lg["arr"] for lg in legs]) if legs else None
         layover = 1 if any(d.get("hotel") for d in t["duties"]) else 0
+        tafb = compute_tafb(t, legs)
         raw = "\n".join(t["raw"])
+        summary = dict(id=t["id"], days=n_days, dates=[d.isoformat() for d in dates], route=route, crew=t["crew"],
+                       block=tot[0], duty=tot[1], credit=tot[2], fat=tot[3], tafb=tafb, meals_us=meals_us,
+                       meals_cad=meals_cad, dh=sum(1 for lg in legs if lg["dh"]), exceptions=t["exceptions"] or None)
+        detail = dict(summary, effective=f"{t['start'].isoformat()} \u2192 {t['end'].isoformat()}", text=raw, duties=[
+            dict(day=duty["legs"][0]["day"] if duty["legs"] else None, report=duty["report"], end=duty.get("end"),
+                 pre=duty["pre"], block=duty.get("block"), post=duty.get("post"), time=duty.get("time"),
+                 credit=duty.get("credit"), credit_type=duty.get("credit_type"), fat=duty.get("fat"),
+                 hotel=duty.get("hotel"), layover=duty.get("layover"), rest=duty.get("rest"),
+                 legs=[dict(flight=lg["flight"], dh=lg["dh"], dep=lg["dep"], arr=lg["arr"], dep_time=lg["dep_time"],
+                            arr_time=lg["arr_time"], block=lg["block"], ground=lg["ground"], credit=lg["credit"],
+                            aircraft=lg["aircraft"], crew=lg["crew"], day=lg["day"]) for lg in duty["legs"]])
+            for duty in t["duties"]])
+        pairings.append((summary, detail))
         for d0 in dates:
             end = d0 + dt.timedelta(days=n_days - 1)
             common = dict(
@@ -205,9 +243,9 @@ def build_rows(trips):
                 t_dow=WEEKDAYS[d0.weekday()], t_days=n_days, t_credit_min=tot[2], t_block_min=tot[0], t_duty_min=tot[1],
                 t_dests=" ".join(dests), t_airports=" ".join(airports), t_layover=layover, t_usa=0,
                 trip_id=t["id"], trip_start=d0.isoformat(), trip_end=end.isoformat(), trip_dow=WEEKDAYS[d0.weekday()],
-                trip_pattern=t["dow"], trip_crew=t["crew"], trip_effective=f"{t['start'].isoformat()} → {t['end'].isoformat()}",
+                trip_pattern=t["dow"], trip_crew=t["crew"], trip_effective=f"{t['start'].isoformat()} \u2192 {t['end'].isoformat()}",
                 trip_days=n_days, trip_legs=len(legs), trip_route=route, trip_block=tot[0], trip_duty=tot[1],
-                trip_credit=tot[2], trip_fat=tot[3], trip_meals_us=meals_us, trip_meals_cad=meals_cad,
+                trip_credit=tot[2], trip_fat=tot[3], trip_tafb=tafb, trip_meals_us=meals_us, trip_meals_cad=meals_cad,
                 trip_exceptions=t["exceptions"] or None, trip_text=raw)
             if not legs:
                 rows.append(common)
@@ -215,7 +253,7 @@ def build_rows(trips):
             seq = 0
             for duty in t["duties"]:
                 duty_fields = dict(
-                    duty_report=hhmm(duty["report"]), duty_end=hhmm(duty.get("end")), duty_pre=duty["pre"],
+                    duty_report=duty["report"] or None, duty_end=duty.get("end"), duty_pre=duty["pre"],
                     duty_block=duty.get("block"), duty_post=duty.get("post"), duty_time=duty.get("time"),
                     duty_credit=duty.get("credit"), duty_credit_type=duty.get("credit_type"), duty_fat=duty.get("fat"),
                     duty_hotel=duty.get("hotel"), duty_layover=duty.get("layover"), duty_rest=duty.get("rest"))
@@ -226,9 +264,10 @@ def build_rows(trips):
                         weekday_gaps += 1
                     rows.append({**common, **duty_fields, **dict(
                         day_number=lg["day"], day_label=f"{lg['day']}/{n_days}", leg_seq=seq, leg_date=dv.isoformat(),
-                        leg_dow=WEEKDAYS[dv.weekday()], leg_flight=lg["flight"], leg_from=lg["dep"], leg_to=lg["arr"],
-                        leg_dep=lg["dep_time"], leg_arr=lg["arr_time"], leg_block=lg["block"], leg_ground=lg["ground"],
-                        leg_credit=lg["credit"], leg_aircraft=lg["aircraft"], leg_crew=lg["crew"], leg_text=lg["raw"])})
+                        leg_dow=WEEKDAYS[dv.weekday()], leg_flight=lg["flight"], leg_deadhead=1 if lg["dh"] else 0,
+                        leg_from=lg["dep"], leg_to=lg["arr"], leg_dep=lg["dep_time"], leg_arr=lg["arr_time"],
+                        leg_block=lg["block"], leg_ground=lg["ground"], leg_credit=lg["credit"],
+                        leg_aircraft=lg["aircraft"], leg_crew=lg["crew"], leg_text=lg["raw"])})
     notes = []
     for count, text in ((no_totals, "trip(s) without totals"), (no_date, "trip(s) without a readable date in the grid"),
                         (bad_totals, "trip(s) whose duty total differs from the PDF"),
@@ -236,14 +275,17 @@ def build_rows(trips):
                         (weekday_gaps, "leg(s) whose weekday in the PDF differs from the computed date")):
         if count:
             notes.append(f"{count} {text}")
-    return rows, notes
+    return rows, pairings, notes
 
 
-def parse_pdf(data, filename=None):
-    """Parse the bytes of a Bid Package PDF. Returns {'trips': n, 'rows': [...], 'notes': [...]}."""
+def parse_pdf(data, filename=None, deadhead_prefixes=()):
+    """Parse the bytes of a Bid Package PDF. Returns {'trips', 'rows', 'pairings', 'notes'}.
+
+    deadhead_prefixes: a leg whose flight code starts with one of them is a deadhead.
+    """
     lines, year = read_lines(data, filename)
     if year is None:
         raise ValueError("Year not found in the PDF or in the file name.")
     trips = parse_trips(lines, year)
-    rows, notes = build_rows(trips)
-    return {"trips": len(trips), "rows": rows, "notes": notes}
+    rows, pairings, notes = build_rows(trips, deadhead_prefixes)
+    return {"trips": len(trips), "rows": rows, "pairings": pairings, "notes": notes}

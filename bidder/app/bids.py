@@ -3,6 +3,7 @@
 Table bid_rows: one row per leg and per operating date of the trip. Each row carries its trip, day and duty-period data (see catalog.py).
 Internal columns (trip_key, t_*) are always stored: the filters and the selection panel rely on them.
 """
+import json
 import re
 
 from . import catalog
@@ -25,6 +26,8 @@ def init_bid_db():
     try:
         conn.execute(f"CREATE TABLE IF NOT EXISTS bid_rows ({', '.join(cols)})")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_bid_rows_trip ON bid_rows(trip_key)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS pairings (
+            t_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, summary TEXT NOT NULL, detail TEXT NOT NULL)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS uploads (
             id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT, uploaded_at TEXT NOT NULL, username TEXT,
             trips INTEGER, rows INTEGER)""")
@@ -39,7 +42,8 @@ def _text(value):
 
 def import_pdf(data, filename, username):
     """Replace the shared data with the content of a bid package PDF. Returns (trips, rows, notes)."""
-    parsed = parse_pdf(data, filename)
+    prefixes = catalog.load_pairings()[0]["deadhead_prefixes"]
+    parsed = parse_pdf(data, filename, prefixes)
     if not parsed["rows"]:
         raise ValueError("No trip found in this file; the existing data is kept.")
     cfg, _ = catalog.load_config()
@@ -52,6 +56,9 @@ def import_pdf(data, filename, username):
     try:
         conn.execute("BEGIN IMMEDIATE")
         conn.execute("DELETE FROM bid_rows")
+        conn.execute("DELETE FROM pairings")
+        conn.executemany("INSERT OR REPLACE INTO pairings (t_id, seq, summary, detail) VALUES (?,?,?,?)",
+                         [(s["id"], i, json.dumps(s), json.dumps(d)) for i, (s, d) in enumerate(parsed["pairings"])])
         conn.executemany(f"INSERT INTO bid_rows ({','.join(columns)}) VALUES ({','.join('?' * len(columns))})", rows)
         conn.execute("INSERT INTO uploads (filename, uploaded_at, username, trips, rows) VALUES (?,?,?,?,?)",
                      (_text(filename)[:120] if filename else None, utc_iso(), username, trips, len(rows)))
@@ -69,6 +76,7 @@ def purge():
     conn = bid_connect()
     try:
         conn.execute("DELETE FROM bid_rows")
+        conn.execute("DELETE FROM pairings")
         conn.commit()
     finally:
         conn.close()
@@ -149,7 +157,7 @@ def monthly_payload():
 
 
 TRIP_FIELDS = [k for k, _l, _kind, _n in catalog.CATALOG if k.startswith("trip_") and k != "trip_text"]
-LEG_FIELDS = ["day_number", "leg_date", "leg_flight", "leg_from", "leg_to", "leg_dep", "leg_arr", "leg_block",
+LEG_FIELDS = ["day_number", "leg_date", "leg_flight", "leg_deadhead", "leg_from", "leg_to", "leg_dep", "leg_arr", "leg_block",
               "leg_ground", "leg_credit"]
 
 
@@ -181,3 +189,26 @@ def trip_detail(trip_key):
 
 
 _CTRL_KEEP_NL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
+
+
+def pairings_payload():
+    """Every pairing (summary only) in the order of the PDF, for the Pairings tab."""
+    options, error = catalog.load_pairings()
+    conn = bid_connect()
+    try:
+        rows = conn.execute("SELECT summary FROM pairings ORDER BY seq").fetchall()
+        last = conn.execute("SELECT filename, uploaded_at FROM uploads ORDER BY id DESC LIMIT 1").fetchone()
+    finally:
+        conn.close()
+    return {"pairings": [json.loads(r["summary"]) for r in rows], "details": options["details"], "config_error": error,
+            "last_upload": dict(last) if last else None}
+
+
+def pairing_detail(t_id):
+    """Full detail of one pairing (duties, legs, original text). None if unknown."""
+    conn = bid_connect()
+    try:
+        row = conn.execute("SELECT detail FROM pairings WHERE t_id=?", (t_id,)).fetchone()
+    finally:
+        conn.close()
+    return json.loads(row["detail"]) if row else None
