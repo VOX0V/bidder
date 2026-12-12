@@ -2,7 +2,7 @@
 
 Layout on disk:
     appdata/db/users.db                    accounts, security log, login failures
-    appdata/db/bid.db                      shared bid data imported from .bbv files
+    appdata/db/bid.db                      shared bid data imported from bid package PDFs
     appdata/fields.yml                     shared field configuration (admins)
     users/<username>/<username>_bid.db     one account's own data (trip selection)
 """

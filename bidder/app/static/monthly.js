@@ -267,7 +267,7 @@
     axis = buildAxis();
     if (!axis) {
       $("counts").textContent = "0 trips shown";
-      if (!trips.length) $("msg").textContent = "No data. An administrator can import a .bbv file.";
+      if (!trips.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
       else $("msg").textContent = "No trip has a valid start date.";
       return;
     }

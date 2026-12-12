@@ -1,5 +1,5 @@
-*.bbv
-*.BBV
+*.pdf
+*.PDF
 .env
 appdata/
 users/

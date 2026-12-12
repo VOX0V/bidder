@@ -53,7 +53,7 @@
       data: payload.rows, index: "id", columns: [pick].concat(payload.columns.map(column)),
       layout: "fitDataStretch", height: "68vh", movableColumns: true,
       pagination: true, paginationSize: 200, paginationSizeSelector: [100, 200, 500, 1000],
-      placeholder: "No data. An administrator can import a .bbv file."
+      placeholder: "No data. An administrator can import a bid package PDF."
     });
     table.on("tableBuilt", updateCounts);
     table.on("dataFiltered", updateCounts);

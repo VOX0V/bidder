@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5
+- The .bbv import is replaced by the import of the bid package PDF (Admin page). The PDF reader lives in its own module,
+  `app/pdf_import.py`, so a layout change only requires fixing that file.
+- One row per leg and per operating date of the trip; a trip is identified by its id and its operating date.
+- Field catalog rebuilt from the PDF fields. Fields that the PDF does not provide (TAFB, deadhead, USA segment, notes,
+  longest break) are removed. New dependency: pdfplumber.
+- Breaking: the database layout changed; start from a new `appdata` (no migration).
+
 ## 0.4
 - Monthly tab: click a day in the header to mark it OFF or ON. OFF days are saved per user (table `off_days` in
   `users/<username>/<username>_bid.db`), shown in red, and every trip that touches an OFF day is hidden.
@@ -21,7 +29,7 @@
 - Admin page: import, purge (typed confirmation), YAML field configuration (choose, rename, order).
 - Pilot list no longer imported.
 - Status API on its own port with the version and the last upload date.
-- GitHub Actions: refuses any tracked `.bbv`, builds and publishes the image to GHCR.
+- GitHub Actions: refuses any tracked `.pdf`, builds and publishes the image to GHCR.
 
 ## 0.1
 - First version: FastAPI, SQLite, three tabs, no login.

@@ -1,6 +1,6 @@
 # Bid files and data must never be committed
-*.bbv
-*.BBV
+*.pdf
+*.PDF
 .env
 appdata/
 users/

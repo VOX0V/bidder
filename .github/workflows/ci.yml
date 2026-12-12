@@ -8,17 +8,17 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 jobs:
-  guard-bbv:
+  guard-pdf:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v6
-      - name: Refuse any .bbv file in the repository
+      - name: Refuse any PDF file in the repository
         run: |
-          if git ls-files | grep -iE '\.bbv$'; then
-            echo "A .bbv file is tracked by git: build cancelled."
+          if git ls-files | grep -iE '\.pdf$'; then
+            echo "A PDF file is tracked by git: build cancelled."
             exit 1
           fi
 
@@ -39,7 +39,7 @@ jobs:
       - run: pip-audit -r bidder/requirements.txt --strict
 
   build-and-push:
-    needs: guard-bbv
+    needs: guard-pdf
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

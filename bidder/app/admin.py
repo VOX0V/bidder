@@ -20,16 +20,16 @@ def index():
 def import_file():
     file = request.files.get("file")
     if not file or not file.filename:
-        flash("Choose a .bbv file.")
+        flash("Choose a PDF file.")
         return redirect(url_for("admin.index"))
     try:
-        trips, rows = bids.import_bbv(file.read(), file.filename, g.username)
+        trips, rows, notes = bids.import_pdf(file.read(), file.filename, g.username)
     except Exception as exc:
         log_event("bid_import", "error", target=file.filename)
         flash(safe_message(exc))
         return redirect(url_for("admin.index"))
     log_event("bid_import", target=file.filename, reason=f"{trips} trips, {rows} rows")
-    flash(f"Import complete: {trips} trips, {rows} rows. Users' saved selections were kept.")
+    flash(f"Import complete: {trips} trips, {rows} rows." + (" Check: " + "; ".join(notes) + "." if notes else ""))
     return redirect(url_for("admin.index"))
 
 
@@ -58,7 +58,7 @@ def fields():
             return render_template("fields.html", yaml_text=text, catalog=catalog.CATALOG), 400
         catalog.write_yaml_text(text)
         log_event("config_change", target="fields.yml")
-        flash("Saved. Import the .bbv file again to apply changes to the imported fields.")
+        flash("Saved. Import the PDF again to apply changes to the imported fields.")
         return redirect(url_for("admin.fields"))
     return render_template("fields.html", yaml_text=catalog.read_yaml_text(), catalog=catalog.CATALOG)
 
@@ -68,5 +68,5 @@ def fields():
 def fields_reset():
     catalog.write_yaml_text(catalog.default_yaml())
     log_event("config_change", target="fields.yml", reason="reset to defaults")
-    flash("Default configuration restored. Import the .bbv file again to apply it.")
+    flash("Default configuration restored. Import the PDF again to apply it.")
     return redirect(url_for("admin.fields"))

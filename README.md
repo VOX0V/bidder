@@ -1,6 +1,6 @@
-# bidder 0.4
+# bidder 0.5
 
-Web application that imports a BBView `.bbv` bid file into a shared database and shows it as a monthly
+Web application that imports a bid package PDF into a shared database and shows it as a monthly
 table and as a data table (one row per leg), with trip filters and a per-user trip selection panel.
 
 - **Monthly tab** (home page): a calendar of the bid month, one column per day. Each trip is a band covering its days; bands are
@@ -13,11 +13,11 @@ table and as a data table (one row per leg), with trip filters and a per-user tr
   to your selection.
 - **Selection tab**: your saved trips with total credit, block and duty, and a CSV export. Selections are stored per user
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
-- **Administration** (admins only): import a `.bbv`, purge the data, edit the imported fields (YAML: choose, rename, order).
+- **Administration** (admins only): import a bid package PDF (one row per leg and per operating date), purge the data, edit the imported fields (YAML: choose, rename, order).
 - **Accounts**: login, roles (admin/user), account management and security log, following the Logger 0.5.1 security model.
 - **Status API**: `GET /api/status` on a separate port (disabled by default).
 
-The `.bbv` file is never part of the application, the repository or the image: you import it yourself from the Admin page.
+The PDF file is never part of the application, the repository or the image: you import it yourself from the Admin page.
 
 ## Ports
 
@@ -41,18 +41,18 @@ If the repository is private, sign in to the registry first: `docker login ghcr.
 
     git init -b main
     git add .
-    git status        # check that no .bbv file appears
+    git status        # check that no PDF file appears
     git commit -m "bidder 0.4"
     git remote add origin git@github.com:YOUR_GITHUB_USER/bidder.git
     git push -u origin main
 
-The `CI` workflow refuses to run if a `.bbv` file is tracked by git, then builds the image and publishes it to GHCR
+The `CI` workflow refuses to run if a PDF file is tracked by git, then builds the image and publishes it to GHCR
 on every push to `main` (tags: `latest`, the version in `bidder/VERSION`, and the commit SHA). The image is built for amd64 only.
 
 ## Field configuration
 
 Admin > Edit fields. `fields:` is an ordered list of `field` / `label` items. A field that is not listed is not imported:
-after adding one, import the `.bbv` file again. Internal columns used by the filters and the selection panel are always stored.
+after adding one, import the PDF again. Internal columns used by the filters and the selection panel are always stored.
 
 ## Command line
 
