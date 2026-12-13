@@ -1,0 +1,17 @@
+<section id="filters" class="filterbar" aria-label="Filters">
+  <strong>Filters</strong>
+  <label>Min credit (h) <input id="f-credit" type="number" min="0" step="0.5"></label>
+  <label>Max duty (h) <input id="f-duty" type="number" min="0" step="0.5"></label>
+  <label>Destination <input id="f-dest" maxlength="3" placeholder="YVR"></label>
+  <label>Min days <input id="f-min-days" type="number" min="1"></label>
+  <label>Max days <input id="f-max-days" type="number" min="1"></label>
+  <label>Weekday <select id="f-dow"><option value="">Any</option><option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option></select></label>
+  <label class="inline"><input id="f-layover" type="checkbox"> Layover only</label>
+  <label class="inline"><input id="f-usa" type="checkbox"> USA only</label>
+  <label>Report from (hour) <input id="f-report" type="number" min="0" max="23" step="1" placeholder="6"></label>
+  <label>Deadheads <select id="f-dh"><option value="any">Any</option><option value="without">Without DH</option><option value="only">Only DH</option></select></label>
+  <label class="inline"><input id="f-donut" type="checkbox"> Hide donuts</label>
+  <label>Sort <select id="f-sort"><option value="pdf">PDF order</option><option value="credit">Credit</option><option value="duty">Duty</option><option value="day">Day</option><option value="tafb">TAFB</option></select></label>
+  <button id="f-reset" class="btn secondary" type="button">Reset</button>
+  <span id="filters-active" class="badge" hidden>Filters active</span>
+</section>

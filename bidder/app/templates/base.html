@@ -13,8 +13,8 @@
   <nav>
     <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ asset('logo.svg') }}" alt="" width="24" height="24"><span>bidder</span>{% if g.user %}<small>v{{ config.APP_VERSION }}</small>{% endif %}</a>
     {% if g.user %}
-    <a href="{{ url_for('main.home') }}"{% if request.endpoint == 'main.home' %} aria-current="page"{% endif %}>Monthly</a>
     <a href="{{ url_for('main.pairings_page') }}"{% if request.endpoint == 'main.pairings_page' %} aria-current="page"{% endif %}>Pairings</a>
+    <a href="{{ url_for('main.home') }}"{% if request.endpoint == 'main.home' %} aria-current="page"{% endif %}>Monthly</a>
     <a href="{{ url_for('main.data_page') }}"{% if request.endpoint == 'main.data_page' %} aria-current="page"{% endif %}>Data</a>
     <a href="{{ url_for('main.selection_page') }}"{% if request.endpoint == 'main.selection_page' %} aria-current="page"{% endif %}>Selection</a>
     {% if g.role == 'admin' %}<a href="{{ url_for('admin.index') }}">Admin</a><a href="{{ url_for('accounts.list_view') }}">Accounts</a><a href="{{ url_for('security.index') }}">Security</a>{% endif %}
@@ -27,11 +27,13 @@
     {% endif %}
   </nav>
 </header>
+{% if g.user and request.endpoint in ('main.home', 'main.pairings_page') %}{% include '_filters.html' %}{% endif %}
 <main>
 {% for message in get_flashed_messages() %}<div class="flash">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </main>
 <script src="{{ asset('app.js') }}" nonce="{{ csp_nonce }}"></script>
+{% if g.user and request.endpoint in ('main.home', 'main.pairings_page') %}<script src="{{ asset('filters.js') }}" nonce="{{ csp_nonce }}"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

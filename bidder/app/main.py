@@ -29,6 +29,7 @@ def api_pairings():
     payload = bids.pairings_payload()
     payload["pay"] = userdata.pay_settings()
     payload["marks"] = userdata.marks()
+    payload["filters"] = userdata.filters()
     return jsonify(payload)
 
 
@@ -59,6 +60,7 @@ def api_monthly():
     payload["marks"] = userdata.marks()
     payload["min_gap"] = userdata.prefs()["min_gap"]
     payload["position"] = userdata.prefs()["position"]
+    payload["filters"] = userdata.filters()
     return jsonify(payload)
 
 
@@ -167,3 +169,13 @@ def api_suggest():
                              userdata.prefs()["min_gap"], round((average - margin) * 60), round((average + margin) * 60), rules)
     result["rules_error"] = rules_error
     return jsonify(result)
+
+
+@main_bp.route("/api/filters", methods=["POST"])
+@login_required
+def api_filters():
+    try:
+        userdata.set_filters(request.get_json(silent=True))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"saved": True})

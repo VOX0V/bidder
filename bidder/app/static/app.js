@@ -17,6 +17,12 @@
         body: JSON.stringify(body || {})
       });
     },
+    /* Normal / Highlight / Hide of a pairing (every operating date), saved in the personal database */
+    setMark: function (id, mark) {
+      return window.bidder.send("/api/pairing-mark", { pairing_id: id, mark: mark }).then(function (r) {
+        if (!r.ok) throw new Error("save failed");
+      });
+    },
     minutes: function (value) {
       if (value == null) return "";
       return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");

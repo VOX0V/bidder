@@ -3,6 +3,7 @@
 Selections are keyed by trip key (trip ID + date), not by row, so they survive a purge or a new import.
 OFF days (days the user does not want to work) are stored by date. Pay settings feed the average pay of the Pairings tab.
 """
+import json
 import re
 from datetime import datetime, timezone
 
@@ -15,7 +16,8 @@ OFF_DAYS = schema.table("off_days")
 PAY = schema.table("pay_settings")
 PREFS = schema.table("user_prefs")
 MARKS = schema.table("pairing_marks")
-TABLES = (SELECTION, OFF_DAYS, PAY, PREFS, MARKS)
+FILTERS = schema.table("user_filters")
+TABLES = (SELECTION, OFF_DAYS, PAY, PREFS, MARKS, FILTERS)
 
 MAX_SELECTION = 5000
 MAX_OFF_DAYS = 400
@@ -24,6 +26,9 @@ MARK_VALUES = ("hide", "highlight")
 PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
 GAP_RE = re.compile(r"(\d{1,2}):([0-5]\d)")
 MAX_GAP = 72 * 60
+FILTER_KEY_RE = re.compile(r"[a-z_]{1,30}")
+MAX_FILTERS = 30
+MAX_FILTER_TEXT = 40
 PREF_KEYS = ["min_gap", "position"]
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 KEY_RE = re.compile(r"[A-Za-z0-9_.:|-]{1,80}")
@@ -194,6 +199,37 @@ def set_prefs(raw, username=None):
     conn = _open(username or current_username())
     try:
         conn.execute(f"INSERT OR REPLACE INTO {PREFS.name} ({PREFS.names(['id'] + PREF_KEYS)}) VALUES (1, ?, ?)", (value, position))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def filters(username=None):
+    """Values of the Filters bar shared by Pairings and Monthly: {name: text or bool}."""
+    conn = _open(username or current_username())
+    try:
+        row = conn.execute(f"SELECT {FILTERS.n('data')} FROM {FILTERS.name} WHERE {FILTERS.n('id')}=1").fetchone()
+    finally:
+        conn.close()
+    try:
+        data = json.loads(row[0]) if row and row[0] else {}
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def set_filters(values, username=None):
+    if not isinstance(values, dict) or len(values) > MAX_FILTERS:
+        raise ValueError("Invalid filters.")
+    for key, value in values.items():
+        if not isinstance(key, str) or not FILTER_KEY_RE.fullmatch(key):
+            raise ValueError("Invalid filters.")
+        if not isinstance(value, bool) and not (isinstance(value, str) and len(value) <= MAX_FILTER_TEXT):
+            raise ValueError("Invalid filters.")
+    conn = _open(username or current_username())
+    try:
+        conn.execute(f"INSERT OR REPLACE INTO {FILTERS.name} ({FILTERS.names(['id', 'data'])}) VALUES (1, ?)",
+                     (json.dumps(values, separators=(",", ":")),))
         conn.commit()
     finally:
         conn.close()

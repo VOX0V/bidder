@@ -15,6 +15,7 @@ table and as a data table (one row per leg), with trip filters and a per-user tr
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
 - **Pairings**: one card per pairing (days, operating dates, route, duty, credit, TAFB, per diems, deadhead badge); click for the
   details day by day (legs, duty, hotel, layover). Popup or panel and the deadhead prefixes are set in the `pairings` section of the fields YAML.
+- **Filters bar**: shared by Pairings and Monthly and saved per user; each page applies the filters its data supports.
 - **Monthly target and Suggest**: choose your position (CA or FO) in My account. Monthly then shows Target (blocking average of the PDF +/- 2.5 h),
   Actual (credit of the selected pairings) and Missing. The Suggest button proposes pairings to reach the target, following the rules of `appdata/suggest.yml`.
 - **Pay**: hourly rate per credit hour, tax rate and USD to CAD rate are set in My account. Each Pairings card then shows the average pay per

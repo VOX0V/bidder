@@ -135,3 +135,10 @@ tables:
     columns:
       - {position: 1, key: pairing_id, name: pairing_id, type: text, primary_key: true, note: "pairing ID, every operating date"}
       - {position: 2, key: mark, name: mark, type: text, note: "hide or highlight (Monthly view)"}
+
+  user_filters:
+    database: user
+    name: user_filters
+    columns:
+      - {position: 1, key: id, name: id, type: integer, primary_key: true, note: "always 1: one row per user"}
+      - {position: 2, key: data, name: data, type: text, note: "JSON object: values of the shared Filters bar"}

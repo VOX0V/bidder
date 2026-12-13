@@ -19,11 +19,13 @@ def _minutes(text):
 
 
 def _days(trip):
-    start = dt.date.fromisoformat(trip["trip_start"])
-    return {(start + dt.timedelta(days=d)).isoformat() for d in range(max(1, trip.get("trip_days") or 1))}
+    """Calendar days covered by a trip, as day numbers."""
+    start = dt.date.fromisoformat(trip["trip_start"]).toordinal()
+    return set(range(start, start + max(1, trip.get("trip_days") or 1)))
 
 
-# A constraint tells whether a trip may be proposed; ctx holds off_days, marks, gap (minutes) and chosen (trips already kept).
+# A constraint tells whether a trip may be proposed. ctx holds: off_days, marks, gap (minutes), chosen (trips already kept),
+# worked (day numbers covered by the kept trips) and max_consecutive_days.
 def not_off_day(trip, ctx):
     return not (trip["days"] & ctx["off_days"])
 
@@ -37,9 +39,31 @@ def respect_gap(trip, ctx):
     return all(not (trip["ws"] < s["we"] + gap and s["ws"] < trip["we"] + gap) for s in ctx["chosen"])
 
 
-# A priority gives the sort key of a trip (smaller = tried first).
+def max_consecutive_days(trip, ctx):
+    """No run of worked calendar days (one free day ends a run) may be longer than the limit once the trip is added."""
+    worked = ctx["worked"] | trip["days"]
+    for day in trip["days"]:
+        run, x = 1, day - 1
+        while x in worked:
+            run, x = run + 1, x - 1
+        x = day + 1
+        while x in worked:
+            run, x = run + 1, x + 1
+        if run > ctx["max_consecutive_days"]:
+            return False
+    return True
+
+
+# A priority gives the sort key of a trip (smaller = tried first); it is computed again after each pairing added.
 def highlighted(trip, ctx):
     return 0 if ctx["marks"].get(trip["trip_id"]) == "highlight" else 1
+
+
+def spread(trip, ctx):
+    """The farther (in days) from the pairings already kept, the sooner: spreads the suggestions over the month."""
+    if not ctx["worked"]:
+        return 0
+    return -min(abs(d - w) for d in trip["days"] for w in ctx["worked"])
 
 
 def earliest(trip, ctx):
@@ -58,10 +82,10 @@ def lowest_credit(trip, ctx):
     return trip["trip_credit"]
 
 
-CONSTRAINTS = {f.__name__: f for f in (not_off_day, not_hidden, respect_gap)}
-PRIORITIES = {f.__name__: f for f in (highlighted, earliest, latest, highest_credit, lowest_credit)}
-RULES_DEFAULT = {"constraints": ["not_off_day", "not_hidden", "respect_gap"], "priorities": ["highlighted", "earliest"],
-                 "stay_in_target": True}
+CONSTRAINTS = {f.__name__: f for f in (not_off_day, not_hidden, respect_gap, max_consecutive_days)}
+PRIORITIES = {f.__name__: f for f in (highlighted, spread, earliest, latest, highest_credit, lowest_credit)}
+RULES_DEFAULT = {"constraints": ["not_off_day", "not_hidden", "respect_gap", "max_consecutive_days"],
+                 "priorities": ["highlighted", "spread", "earliest"], "max_consecutive_days": 5, "stay_in_target": True}
 
 
 def default_yaml():
@@ -72,15 +96,19 @@ def default_yaml():
 # constraints    : a pairing must satisfy all of them to be proposed.
 #                  Available: {', '.join(CONSTRAINTS)}
 #                  not_off_day = no day on your OFF days; not_hidden = not marked Hide;
-#                  respect_gap = keeps the minimum time between pairings (My account) with every kept pairing
+#                  respect_gap = keeps the minimum time between pairings (My account) with every kept pairing;
+#                  max_consecutive_days = no run of worked days longer than the value below (one free day ends a run)
 # priorities     : order in which the pairings are tried, the first rule counting most.
 #                  Available: {', '.join(PRIORITIES)}
+#                  spread = farthest from the pairings already kept first, to spread them over the month
+# max_consecutive_days : the limit used by the constraint of the same name; every calendar day covered by a pairing counts
 # stay_in_target : true = never add a pairing that would take the total above the top of the target range
 
 constraints:
 {chr(10).join('  - ' + c for c in RULES_DEFAULT['constraints'])}
 priorities:
 {chr(10).join('  - ' + c for c in RULES_DEFAULT['priorities'])}
+max_consecutive_days: {RULES_DEFAULT['max_consecutive_days']}
 stay_in_target: true
 """
 
@@ -106,6 +134,10 @@ def _check(raw):
             errors.append(f"{key}: a list of names among {', '.join(registry)} is expected.")
         else:
             rules[key] = list(names)
+    limit = raw.get("max_consecutive_days", RULES_DEFAULT["max_consecutive_days"])
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 31:
+        errors.append("max_consecutive_days: a whole number between 1 and 31 is expected.")
+    rules["max_consecutive_days"] = limit
     stay = raw.get("stay_in_target", RULES_DEFAULT["stay_in_target"])
     if not isinstance(stay, bool):
         errors.append("stay_in_target: true or false is expected.")
@@ -142,9 +174,11 @@ def compute(trips, selected, off_days, marks, gap, low, high, rules):
         item["ws"] = _minutes(t["win_start"]) if t.get("win_start") and t.get("win_end") else None
         item["we"] = _minutes(t["win_end"]) if item["ws"] is not None else None
         items.append(item)
-    chosen = [t for t in items if t["trip_key"] in selected and t["ws"] is not None]
-    total = sum(t["trip_credit"] or 0 for t in items if t["trip_key"] in selected)
-    ctx = {"off_days": set(off_days), "marks": marks, "gap": gap or 0, "chosen": chosen}
+    kept = [t for t in items if t["trip_key"] in selected]
+    total = sum(t["trip_credit"] or 0 for t in kept)
+    ctx = {"off_days": {dt.date.fromisoformat(d).toordinal() for d in off_days}, "marks": marks, "gap": gap or 0,
+           "chosen": [t for t in kept if t["ws"] is not None], "worked": set().union(*[t["days"] for t in kept]) if kept else set(),
+           "max_consecutive_days": rules["max_consecutive_days"]}
     result = {"add": [], "total": total, "low": low, "high": high, "message": ""}
     if total >= low:
         result["in_range"] = total <= high
@@ -152,17 +186,18 @@ def compute(trips, selected, off_days, marks, gap, low, high, rules):
         return result
     checks = [CONSTRAINTS[n] for n in rules["constraints"]]
     keys = [PRIORITIES[n] for n in rules["priorities"]]
-    candidates = [t for t in items if t["trip_key"] not in selected and t["ws"] is not None and t["trip_credit"]]
-    candidates.sort(key=lambda t: tuple(k(t, ctx) for k in keys))
-    for t in candidates:
-        if total >= low:
+    remaining = [t for t in items if t["trip_key"] not in selected and t["ws"] is not None and t["trip_credit"]]
+    while total < low:
+        feasible = [t for t in remaining if not (rules["stay_in_target"] and total + t["trip_credit"] > high)
+                    and all(check(t, ctx) for check in checks)]
+        if not feasible:
             break
-        if rules["stay_in_target"] and total + t["trip_credit"] > high:
-            continue
-        if all(check(t, ctx) for check in checks):
-            result["add"].append(t["trip_key"])
-            total += t["trip_credit"]
-            chosen.append(t)
+        best = min(feasible, key=lambda t: tuple(k(t, ctx) for k in keys))
+        result["add"].append(best["trip_key"])
+        total += best["trip_credit"]
+        ctx["chosen"].append(best)
+        ctx["worked"] |= best["days"]
+        remaining.remove(best)
     result["total"] = total
     result["in_range"] = low <= total <= high
     if not result["add"]:

@@ -58,16 +58,25 @@
 
   /* ---- filters (reset at every visit on purpose, so that an active filter is never forgotten) ---- */
 
-  function isActive() {
-    return $("f-report").value !== "" || $("f-dh").value !== "any" || $("f-donut").checked || $("f-sort").value !== "pdf";
+  function numOf(id) {
+    var v = $(id).value.trim();
+    if (v === "") return null;
+    var n = Number(v);
+    return isNaN(n) ? null : n;
   }
 
+  /* the filters of the shared bar that the pairings data supports; the others are ignored on this page */
   function passes(p) {
     var from = $("f-report").value;
     if (from !== "" && p.report && toMinutes(p.report) < Number(from) * 60) return false;
     var dh = $("f-dh").value;
     if ((dh === "without" && p.dh) || (dh === "only" && !p.dh)) return false;
     if ($("f-donut").checked && p.donut) return false;
+    var minCredit = numOf("f-credit"), maxDuty = numOf("f-duty"), minDays = numOf("f-min-days"), maxDays = numOf("f-max-days");
+    if (minCredit != null && (p.credit == null || p.credit < minCredit * 60)) return false;
+    if (maxDuty != null && (p.duty == null || p.duty > maxDuty * 60)) return false;
+    if (minDays != null && p.days < minDays) return false;
+    if (maxDays != null && p.days > maxDays) return false;
     return true;
   }
 
@@ -148,19 +157,10 @@
       group.forEach(function (i) { list.appendChild(card(i.p, i.pr, ranges)); });
     });
     $("counts").textContent = items.length + " of " + all.length + " pairings";
-    $("filters-active").hidden = !isActive();
     $("pay-hint").hidden = pay.hourly_rate != null && pay.tax_percent != null;
     $("fx-hint").hidden = pay.exchange_rate != null || !all.some(function (p) { return p.meals_us; });
     if (!all.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
     else $("msg").textContent = items.length ? "" : "No pairing matches the filters.";
-  }
-
-  function reset() {
-    $("f-report").value = "";
-    $("f-dh").value = "any";
-    $("f-donut").checked = false;
-    $("f-sort").value = "pdf";
-    render();
   }
 
   /* ---- details of a pairing (popup or side panel, see pairings.details in fields.yml) ---- */
@@ -234,8 +234,7 @@
   function setMark(mark) {
     if (openId == null) return;
     var id = openId;
-    window.bidder.send("/api/pairing-mark", { pairing_id: id, mark: mark }).then(function (r) {
-      if (!r.ok) throw new Error("save failed");
+    window.bidder.setMark(id, mark).then(function () {
       if (mark === "none") delete marks[id]; else marks[id] = mark;
       updateMarks(); render();
       $("detail-msg").textContent = "";
@@ -274,13 +273,12 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !$("detail").hidden) closeDetail();
   });
-  ["f-report", "f-dh", "f-donut", "f-sort"].forEach(function (id) { $(id).addEventListener("change", render); });
-  $("f-report").addEventListener("input", render);
-  $("f-reset").addEventListener("click", reset);
+  window.bidderFilters.onChange(render);
 
   fetch("/api/pairings", { credentials: "same-origin" })
     .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
     .then(function (payload) {
+      window.bidderFilters.apply(payload.filters);
       all = payload.pairings;
       pay = payload.pay || {};
       marks = payload.marks || {};

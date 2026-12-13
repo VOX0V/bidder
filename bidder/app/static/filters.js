@@ -1,0 +1,50 @@
+/* Filters bar shared by the Pairings and Monthly pages: one set of values, saved in the personal database.
+   Each page applies the filters its data supports and ignores the others. */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  /* [name saved on the server, element id, kind, default] */
+  var FIELDS = [
+    ["min_credit", "f-credit", "value", ""], ["max_duty", "f-duty", "value", ""], ["destination", "f-dest", "value", ""],
+    ["min_days", "f-min-days", "value", ""], ["max_days", "f-max-days", "value", ""], ["weekday", "f-dow", "value", ""],
+    ["layover", "f-layover", "check", false], ["usa", "f-usa", "check", false],
+    ["report_from", "f-report", "value", ""], ["deadheads", "f-dh", "value", "any"], ["hide_donuts", "f-donut", "check", false],
+    ["sort", "f-sort", "value", "pdf"]
+  ];
+  var listeners = [], fireTimer = null, saveTimer = null, loaded = false;
+
+  function get(f) { var e = $(f[1]); return f[2] === "check" ? e.checked : e.value; }
+  function set(f, v) {
+    var e = $(f[1]);
+    if (f[2] === "check") e.checked = v === true;
+    else e.value = typeof v === "string" ? v : f[3];
+  }
+  function read() { var o = {}; FIELDS.forEach(function (f) { o[f[0]] = get(f); }); return o; }
+  function refreshBadge() { $("filters-active").hidden = !FIELDS.some(function (f) { return get(f) !== f[3]; }); }
+
+  function changed() {
+    refreshBadge();
+    clearTimeout(fireTimer);
+    fireTimer = setTimeout(function () { listeners.forEach(function (cb) { cb(); }); }, 150);
+    if (!loaded) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { window.bidder.send("/api/filters", read()).catch(function () {}); }, 600);
+  }
+
+  window.bidderFilters = {
+    /* sets the controls from the saved values (called by the page once its data is loaded) */
+    apply: function (values) {
+      FIELDS.forEach(function (f) { set(f, values ? values[f[0]] : undefined); });
+      loaded = true;
+      refreshBadge();
+    },
+    onChange: function (cb) { listeners.push(cb); }
+  };
+
+  $("filters").addEventListener("input", changed);
+  $("filters").addEventListener("change", changed);
+  $("f-reset").addEventListener("click", function () {
+    FIELDS.forEach(function (f) { set(f, undefined); });
+    changed();
+  });
+})();

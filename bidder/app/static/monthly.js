@@ -269,8 +269,31 @@
     $("detail-text").textContent = d.text;
   }
 
+  function tripId(key) {
+    var t = trips.filter(function (x) { return x.trip_key === key; })[0];
+    return t ? t.trip_id : null;
+  }
+
+  function updateMarks() {
+    var id = openKey != null ? tripId(openKey) : null, current = id && marks[id] ? marks[id] : "none";
+    Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-mark") === current ? "true" : "false");
+    });
+  }
+
+  function setMark(mark) {
+    var id = openKey != null ? tripId(openKey) : null;
+    if (!id) return;
+    window.bidder.setMark(id, mark).then(function () {
+      if (mark === "none") delete marks[id]; else marks[id] = mark;
+      updateMarks(); render();
+      $("detail-msg").textContent = "";
+    }).catch(function () { $("detail-msg").textContent = "Could not save the mark."; });
+  }
+
   function openDetail(key, trigger) {
     openKey = key;
+    updateMarks();
     lastFocus = trigger || document.activeElement;
     $("detail").hidden = false;
     $("detail-title").textContent = "";
@@ -332,6 +355,7 @@
   /* ---- start ---- */
 
   function init(payload) {
+    window.bidderFilters.apply(payload.filters);
     payload.selected.forEach(function (k) { selected.add(k); });
     marks = payload.marks || {};
     minGap = payload.min_gap || null;
@@ -351,9 +375,6 @@
       if (t.ws == null || t.we == null) t.ws = t.we = null;
       return t;
     });
-    var dows = [];
-    trips.forEach(function (t) { if (t.trip_dow && dows.indexOf(t.trip_dow) < 0) dows.push(t.trip_dow); });
-    dows.sort().forEach(function (d) { var o = el("option", null, d); o.value = d; $("f-dow").appendChild(o); });
     $("sel-count").textContent = selected.size;
     axis = buildAxis();
     if (!axis) {
@@ -365,15 +386,7 @@
     $("mt-scroll").hidden = false;
     buildHead();
     render();
-    var timer = null;
-    function refilter() { clearTimeout(timer); timer = setTimeout(render, 150); }
-    ["f-credit", "f-duty", "f-dest", "f-min-days", "f-max-days", "f-dow", "f-layover", "f-usa"].forEach(function (id) {
-      $(id).addEventListener("input", refilter); $(id).addEventListener("change", refilter);
-    });
-    $("f-clear").addEventListener("click", function () {
-      ["f-credit", "f-duty", "f-dest", "f-min-days", "f-max-days", "f-dow"].forEach(function (id) { $(id).value = ""; });
-      $("f-layover").checked = false; $("f-usa").checked = false; refilter();
-    });
+    window.bidderFilters.onChange(render);
   }
 
   $("suggest").addEventListener("click", suggest);
@@ -384,6 +397,9 @@
   $("day-close").addEventListener("click", closeDayDialog);
   $("day-dialog").addEventListener("click", function (event) { if (event.target === $("day-dialog")) closeDayDialog(); });
   $("detail-close").addEventListener("click", closeDetail);
+  Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
+    b.addEventListener("click", function () { setMark(b.getAttribute("data-mark")); });
+  });
   $("detail-star").addEventListener("click", function () { if (openKey != null) toggle(openKey); });
   $("detail").addEventListener("click", function (event) {
     if (event.target === $("detail") && $("detail").getAttribute("data-mode") === "popup") closeDetail();

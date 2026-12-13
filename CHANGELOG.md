@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12
+- New Filters bar under the header on Pairings and Monthly, with the filters of both pages. It is shared (changing page keeps the
+  values) and saved in the personal database (table `user_filters`, created on demand). Each page applies the filters its data supports:
+  Pairings applies min credit, max duty, min/max days, report hour, deadheads, donuts and the sort; Monthly applies min credit, max duty,
+  destination, min/max days, weekday, layover and USA. The other filters are ignored on that page.
+- The links are now Pairings, then Monthly (Monthly is still the home page).
+- Monthly: Normal / Highlight / Hide in the pairing popup, same marks as the Pairings page.
+- Pairings: hidden pairings stay displayed as ghosts (still clickable); highlighted ones have a tinted background.
+- Suggest: new constraint `max_consecutive_days` (limit `max_consecutive_days: 5` in `suggest.yml`; every calendar day covered by a pairing
+  counts, one free day ends a run) and new priority `spread` (farthest from the pairings already kept first). The priority list is now
+  recomputed after each pairing added. Delete `appdata/suggest.yml` and restart to get the new defaults.
+
 ## 0.11
 - My account: new Position (CA or FO), next to the minimum time between pairings ("Bid preferences" card).
 - Import: the blocking average of each position (CA, FO) is read from the summary table of the PDF (table `bid_targets`).
