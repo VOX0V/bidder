@@ -4,7 +4,7 @@
   var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], showHidden = false, axis = null, openKey = null, openDay = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], blockingAvg = {}, position = null, margin = 2.5, preview = new Set(), showHidden = false, axis = null, openKey = null, openDay = null, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -120,8 +120,8 @@
     var matching = placed.filter(tripFilter);
     selTrips = trips.filter(function (t) { return selected.has(t.trip_key) && t.ws != null; });
     var offFree = matching.filter(function (t) { return !touchesOff(t); });
-    var afterGap = offFree.filter(function (t) { return !tooClose(t); });
-    var visible = afterGap.filter(function (t) { return showHidden || selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
+    var visible = offFree.filter(function (t) { return showHidden || selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
+    visible.forEach(function (t) { t.ghost = !preview.has(t.trip_key) && tooClose(t); });
     visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
     var laneEnd = [];
     visible.forEach(function (t) {
@@ -141,26 +141,84 @@
     }
     visible.forEach(function (t) {
       var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : "") +
-        (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : ""), t.label);
+        (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : "") +
+        (t.ghost ? " ghost" : "") + (preview.has(t.trip_key) ? " prev" : ""), t.label);
       band.type = "button";
       band.title = t.trip_id + " · " + t.trip_start + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : "");
       band.style.left = (t.off * DAY_W + 1) + "px";
       band.style.width = (Math.min(t.span, axis.n - t.off) * DAY_W - 2) + "px";
       band.style.top = (t.lane * LANE_H + 2) + "px";
       band.style.height = (LANE_H - 4) + "px";
-      band.addEventListener("click", function () { openDetail(t.trip_key, band); });
+      if (t.ghost) { band.disabled = true; band.tabIndex = -1; }
+      else band.addEventListener("click", function () { openDetail(t.trip_key, band); });
       body.appendChild(band);
     });
     var notes = [];
     if (matching.length - offFree.length) notes.push((matching.length - offFree.length) + " hidden by OFF days");
-    if (offFree.length - afterGap.length) notes.push((offFree.length - afterGap.length) + " hidden by the minimum time between pairings");
-    if (afterGap.length - visible.length) notes.push((afterGap.length - visible.length) + " hidden pairings");
+    var ghosts = visible.filter(function (t) { return t.ghost; }).length;
+    if (ghosts) notes.push(ghosts + " greyed out by the minimum time between pairings");
+    if (offFree.length - visible.length) notes.push((offFree.length - visible.length) + " hidden pairings");
     $("counts").textContent = visible.length + " of " + trips.length + " trips shown" + (notes.length ? " (" + notes.join(", ") + ")" : "");
     $("show-hidden").setAttribute("aria-pressed", showHidden ? "true" : "false");
     $("show-hidden").textContent = showHidden ? "Hide hidden pairings" : "Show hidden pairings";
     $("sel-count").textContent = selected.size;
+    updateTarget();
     var skipped = trips.length - placed.length;
     if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
+  }
+
+  /* ---- target: blocking average of the position +/- margin, against the credit of the selected pairings ---- */
+
+  function hours(minutes) { return window.bidder.minutes(minutes); }
+
+  function updateTarget() {
+    var avg = position ? blockingAvg[position] : null;
+    $("target").hidden = false;
+    $("t-need").hidden = !!position;
+    $("t-nodata").hidden = !position || avg != null;
+    $("t-values").hidden = avg == null;
+    if (avg == null) return;
+    var low = Math.round((avg - margin) * 60), high = Math.round((avg + margin) * 60);
+    var actual = trips.reduce(function (sum, t) { return sum + (selected.has(t.trip_key) ? (t.trip_credit || 0) : 0); }, 0);
+    $("t-target").textContent = hours(low) + " \u2013 " + hours(high);
+    $("t-actual").textContent = hours(actual);
+    $("t-missing-label").textContent = actual > high ? "Excess" : "Missing";
+    $("t-missing").textContent = hours(actual < low ? low - actual : actual > high ? actual - high : 0);
+  }
+
+  /* ---- suggestion: computed by the server (rules in suggest.yml), shown as a preview to accept or cancel ---- */
+
+  function clearPreview() {
+    preview = new Set();
+    $("sug-bar").hidden = true;
+  }
+
+  function suggest() {
+    $("msg").textContent = "";
+    fetch("/api/suggest", { credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error(x.d.error || "");
+        var d = x.d;
+        if (d.rules_error) $("msg").textContent = d.rules_error + " Defaults used.";
+        if (!d.add.length) { clearPreview(); render(); $("msg").textContent = (d.message + " " + $("msg").textContent).trim(); return; }
+        preview = new Set(d.add);
+        var added = trips.reduce(function (sum, t) { return sum + (preview.has(t.trip_key) ? (t.trip_credit || 0) : 0); }, 0);
+        $("sug-text").textContent = "Suggestion: " + d.add.length + " pairing(s), +" + hours(added) + ". Total " + hours(d.total) +
+          " (target " + hours(d.low) + " \u2013 " + hours(d.high) + ")" + (d.in_range ? "." : ": the target is not reached.");
+        $("sug-bar").hidden = false;
+        render();
+      })
+      .catch(function (e) { $("msg").textContent = e.message || "Could not compute a suggestion."; });
+  }
+
+  function acceptSuggestion() {
+    var keys = Array.from(preview);
+    window.bidder.send("/api/selection/bulk", { trip_keys: keys }).then(function (r) {
+      if (!r.ok) throw new Error("save failed");
+      keys.forEach(function (k) { selected.add(k); });
+      clearPreview(); render();
+    }).catch(function () { $("msg").textContent = "Could not save the suggestion."; });
   }
 
   /* ---- selection ---- */
@@ -177,7 +235,7 @@
     window.bidder.send("/api/selection", { trip_key: key, selected: want }).then(function (r) {
       if (!r.ok) throw new Error("save failed");
       if (want) selected.add(key); else selected.delete(key);
-      render(); updateStar();
+      clearPreview(); render(); updateStar();
       $("detail-msg").textContent = "";
     }).catch(function () { $("detail-msg").textContent = "Could not save your selection."; });
   }
@@ -277,6 +335,9 @@
     payload.selected.forEach(function (k) { selected.add(k); });
     marks = payload.marks || {};
     minGap = payload.min_gap || null;
+    blockingAvg = payload.blocking_avg || {};
+    position = payload.position || null;
+    margin = payload.target_margin != null ? payload.target_margin : margin;
     if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
     (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
@@ -315,6 +376,9 @@
     });
   }
 
+  $("suggest").addEventListener("click", suggest);
+  $("sug-accept").addEventListener("click", acceptSuggestion);
+  $("sug-cancel").addEventListener("click", function () { clearPreview(); render(); });
   $("show-hidden").addEventListener("click", function () { showHidden = !showHidden; if (axis) render(); });
   $("day-toggle").addEventListener("click", toggleOff);
   $("day-close").addEventListener("click", closeDayDialog);

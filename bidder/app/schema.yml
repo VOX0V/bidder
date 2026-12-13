@@ -114,12 +114,20 @@ tables:
       - {position: 3, key: tax_percent, name: tax_percent, type: real, note: "tax rate in percent"}
       - {position: 4, key: exchange_rate, name: exchange_rate, type: real, note: "CAD for 1 USD"}
 
+  bid_targets:
+    database: bid
+    name: bid_targets
+    columns:
+      - {position: 1, key: position, name: position, type: text, primary_key: true, note: "CA or FO"}
+      - {position: 2, key: blocking_avg, name: blocking_avg, type: real, note: "blocking average of the bid package, in hours"}
+
   user_prefs:
     database: user
     name: user_prefs
     columns:
       - {position: 1, key: id, name: id, type: integer, primary_key: true, note: "always 1: one row per user"}
       - {position: 2, key: min_gap, name: min_gap_minutes, type: integer, note: "minimum time between two pairings, in minutes"}
+      - {position: 3, key: position, name: position, type: text, note: "CA or FO"}
 
   pairing_marks:
     database: user

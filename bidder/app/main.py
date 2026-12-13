@@ -3,7 +3,7 @@ import re
 
 from flask import Blueprint, jsonify, render_template, request
 
-from . import bids, userdata
+from . import bids, suggest, userdata
 from .auth import login_required
 from .userdata import KEY_RE
 
@@ -57,7 +57,8 @@ def api_monthly():
     payload["selected"] = userdata.selected_keys()
     payload["off_days"] = userdata.off_days()
     payload["marks"] = userdata.marks()
-    payload["min_gap"] = userdata.min_gap()
+    payload["min_gap"] = userdata.prefs()["min_gap"]
+    payload["position"] = userdata.prefs()["position"]
     return jsonify(payload)
 
 
@@ -133,3 +134,36 @@ def api_pairing_mark():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"mark": body["mark"]})
+
+
+@main_bp.route("/api/selection/bulk", methods=["POST"])
+@login_required
+def api_selection_bulk():
+    body = request.get_json(silent=True)
+    keys = body.get("trip_keys") if isinstance(body, dict) else None
+    if not isinstance(keys, list) or not keys or len(keys) > 200:
+        return jsonify({"error": "Invalid request."}), 400
+    try:
+        for key in keys:
+            userdata.set_selected(key, True)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"added": len(keys)})
+
+
+@main_bp.route("/api/suggest")
+@login_required
+def api_suggest():
+    position = userdata.prefs()["position"]
+    monthly = bids.monthly_payload()
+    average = monthly["blocking_avg"].get(position)
+    if position is None:
+        return jsonify({"error": "Set your position in My account to get a suggestion."}), 400
+    if average is None:
+        return jsonify({"error": "No blocking average for your position: import the bid package PDF again."}), 400
+    margin = monthly["target_margin"]
+    rules, rules_error = suggest.load_rules()
+    result = suggest.compute(monthly["trips"], userdata.selected_keys(), userdata.off_days(), userdata.marks(),
+                             userdata.prefs()["min_gap"], round((average - margin) * 60), round((average + margin) * 60), rules)
+    result["rules_error"] = rules_error
+    return jsonify(result)

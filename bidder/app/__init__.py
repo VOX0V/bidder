@@ -120,7 +120,7 @@ def create_app(test_config=None, *, require_admin=True):
     if production and not app.config["SESSION_COOKIE_SECURE"]:
         app.logger.warning("COOKIE_SECURE=0: the session cookie will travel in clear text (HTTP). Reserve this for a trusted local network.")
 
-    from . import bids, catalog
+    from . import bids, catalog, suggest
     from .accounts import accounts_bp, count_accounts, create_account, init_accounts_db
     from .admin import admin_bp
     from .auth import auth_bp, load_logged_in_user
@@ -144,6 +144,7 @@ def create_app(test_config=None, *, require_admin=True):
         init_accounts_db()
         bids.init_bid_db()
         catalog.ensure_config()
+        suggest.ensure_config()
         if require_admin and count_accounts() == 0:
             password = app.config.get("ADMIN_PASSWORD", "")
             if not password:

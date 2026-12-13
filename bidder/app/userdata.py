@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timezone
 
 from . import schema
+from .pdf_import import POSITIONS
 from .db import current_username, user_connect
 
 SELECTION = schema.table("selection")
@@ -23,6 +24,7 @@ MARK_VALUES = ("hide", "highlight")
 PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
 GAP_RE = re.compile(r"(\d{1,2}):([0-5]\d)")
 MAX_GAP = 72 * 60
+PREF_KEYS = ["min_gap", "position"]
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 KEY_RE = re.compile(r"[A-Za-z0-9_.:|-]{1,80}")
 PAY_KEYS = ["hourly_rate", "tax_percent", "exchange_rate"]
@@ -161,34 +163,37 @@ def set_mark(pairing_id, mark, username=None):
         conn.close()
 
 
-def min_gap(username=None):
-    """Minimum time between two pairings, in minutes (None = not set)."""
+def prefs(username=None):
+    """{'min_gap': minutes or None, 'position': 'CA' / 'FO' or None}."""
     conn = _open(username or current_username())
     try:
-        row = conn.execute(f"SELECT {PREFS.n('min_gap')} FROM {PREFS.name} WHERE {PREFS.n('id')}=1").fetchone()
+        row = conn.execute(f"SELECT {PREFS.select(PREF_KEYS)} FROM {PREFS.name} WHERE {PREFS.n('id')}=1").fetchone()
     finally:
         conn.close()
-    return row[0] if row else None
+    return dict(row) if row else {k: None for k in PREF_KEYS}
 
 
 def gap_text(minutes):
     return "" if minutes is None else f"{minutes // 60}:{minutes % 60:02d}"
 
 
-def set_min_gap(raw, username=None):
-    """raw: 'HH:MM' (e.g. 11:30). An empty value clears the setting."""
-    raw = (raw or "").strip()
+def set_prefs(raw, username=None):
+    """raw: dict of the form values. min_gap: 'HH:MM' (e.g. 11:30); position: CA or FO. An empty value clears the setting."""
+    gap = (raw.get("min_gap") or "").strip()
     value = None
-    if raw:
-        m = GAP_RE.fullmatch(raw)
+    if gap:
+        m = GAP_RE.fullmatch(gap)
         if not m:
             raise ValueError("Minimum time between pairings: use the format HH:MM (e.g. 11:30).")
         value = int(m.group(1)) * 60 + int(m.group(2))
         if not 0 < value <= MAX_GAP:
             raise ValueError(f"Minimum time between pairings: a value between 0:01 and {gap_text(MAX_GAP)} is expected.")
+    position = (raw.get("position") or "").strip().upper() or None
+    if position is not None and position not in POSITIONS:
+        raise ValueError(f"Position: {' or '.join(POSITIONS)} is expected.")
     conn = _open(username or current_username())
     try:
-        conn.execute(f"INSERT OR REPLACE INTO {PREFS.name} ({PREFS.names(['id', 'min_gap'])}) VALUES (1, ?)", (value,))
+        conn.execute(f"INSERT OR REPLACE INTO {PREFS.name} ({PREFS.names(['id'] + PREF_KEYS)}) VALUES (1, ?, ?)", (value, position))
         conn.commit()
     finally:
         conn.close()

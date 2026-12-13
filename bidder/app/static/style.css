@@ -120,3 +120,6 @@ input.hour { width:4.5em; }
 .btn[aria-pressed="true"] { border-color:var(--acc); background:var(--acc); color:var(--acc-ink); }
 .mt-band.hl { background:var(--hl, #ffd54a); color:#1a1a1a; border-color:var(--hl, #ffd54a); font-weight:600; }
 .mt-band.hid { opacity:.5; border-style:dashed; }
+.target { display:flex; flex-wrap:wrap; gap:6px 22px; align-items:center; }
+.mt-band.ghost { opacity:.3; pointer-events:none; cursor:default; }
+.mt-band.prev { background:color-mix(in srgb, var(--acc) 35%, var(--panel)); border:2px dashed var(--acc); font-weight:600; }

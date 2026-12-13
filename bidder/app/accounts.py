@@ -12,7 +12,8 @@ from . import passwords
 from .auth import admin_required, fresh_login_required, login_required, start_session, verify_with_throttle
 from .db import accounts_connect, archive_user_dir, valid_username
 from .seclog import init_security_tables, log_event
-from .userdata import gap_text, init_user_db, min_gap, pay_settings, set_min_gap, set_pay_settings
+from .pdf_import import POSITIONS
+from .userdata import gap_text, init_user_db, pay_settings, prefs, set_pay_settings, set_prefs
 
 accounts_bp = Blueprint("accounts", __name__, url_prefix="/accounts")
 ROLES = ("admin", "user")
@@ -229,7 +230,8 @@ def me():
                 log_event("password_change", account_id=g.user["id"], username=g.username, reason="other sessions revoked")
                 flash("Password changed. Your other sessions have been signed out.")
         return redirect(url_for("accounts.me"))
-    return render_template("account_me.html", pay=pay_settings(), min_gap=gap_text(min_gap()))
+    p = prefs()
+    return render_template("account_me.html", pay=pay_settings(), min_gap=gap_text(p["min_gap"]), position=p["position"], positions=POSITIONS)
 
 
 @accounts_bp.route("/me/pay", methods=["POST"])
@@ -248,7 +250,7 @@ def save_pay():
 @login_required
 def save_prefs():
     try:
-        set_min_gap(request.form.get("min_gap"))
+        set_prefs(request.form)
     except ValueError as exc:
         flash(str(exc))
     else:

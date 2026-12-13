@@ -26,6 +26,8 @@ HOTEL_RE = re.compile(r"-{4}\s+(.+?)\s*-{4,}\s+" + H + r"\(([^)]*)\)\s+" + H)
 LEG_RE = re.compile(r"(?:(Mo|Tu|We|Th|Fr|Sa|Su)\s+)?(\d+)\s+([A-Z0-9_]+)\s+([A-Z]{3})\s+([A-Z]{3})\s+"
                     + T + r"\s+" + T + r"\s+" + H + r"(.*)")
 TOT_RE = re.compile(r"TOTAL FLT TIME:\s*(\S+)\s+TOTAL DUTY TIME:\s*(\S+)\s+TOTAL CREDIT:\s*(\S+)\s+FATIGUE UNIT:\s*(\S+)")
+POSITIONS = ("CA", "FO")              # crew positions of the bid package summary table
+BLOCKING_RE = re.compile(r"Blocking Avg\.?\s+(" + "|".join(POSITIONS) + r")\s+(\d+(?:\.\d+)?)")
 MEALS_RE = re.compile(r"MEALS US:\s*([\d.]+)\s+MEALS CAD:\s*([\d.]+)")
 
 
@@ -288,8 +290,18 @@ def build_rows(trips, prefixes):
     return rows, pairings, notes
 
 
+def blocking_averages(lines):
+    """{position: blocking average in hours} from the summary table of the bid package (first value found per position)."""
+    found = {}
+    for line in lines:
+        m = BLOCKING_RE.search(line["t"])
+        if m and m.group(1) not in found:
+            found[m.group(1)] = float(m.group(2))
+    return found
+
+
 def parse_pdf(data, filename=None, deadhead_prefixes=()):
-    """Parse the bytes of a Bid Package PDF. Returns {'trips', 'rows', 'pairings', 'notes'}.
+    """Parse the bytes of a Bid Package PDF. Returns {'trips', 'rows', 'pairings', 'notes', 'targets'}.
 
     deadhead_prefixes: a leg whose flight code starts with one of them is a deadhead.
     """
@@ -298,4 +310,7 @@ def parse_pdf(data, filename=None, deadhead_prefixes=()):
         raise ValueError("Year not found in the PDF or in the file name.")
     trips = parse_trips(lines, year)
     rows, pairings, notes = build_rows(trips, deadhead_prefixes)
-    return {"trips": len(trips), "rows": rows, "pairings": pairings, "notes": notes}
+    targets = blocking_averages(lines)
+    if not targets:
+        notes.append("no blocking average found in the PDF")
+    return {"trips": len(trips), "rows": rows, "pairings": pairings, "notes": notes, "targets": targets}

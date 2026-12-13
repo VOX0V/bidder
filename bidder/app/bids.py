@@ -15,6 +15,7 @@ from .seclog import utc_iso
 ROWS = schema.table("bid_rows")
 PAIRINGS = schema.table("pairings")
 UPLOADS = schema.table("uploads")
+TARGETS = schema.table("bid_targets")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _CTRL_KEEP_NL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 
@@ -31,7 +32,7 @@ LEG_FIELDS = ["day_number", "leg_date", "leg_flight", "leg_deadhead", "leg_from"
 def init_bid_db():
     conn = bid_connect()
     try:
-        for table in (ROWS, PAIRINGS, UPLOADS):
+        for table in (ROWS, PAIRINGS, UPLOADS, TARGETS):
             conn.execute(table.create_sql())
             for sql in table.index_sql():
                 conn.execute(sql)
@@ -69,6 +70,9 @@ def import_pdf(data, filename, username):
         conn.execute("BEGIN IMMEDIATE")
         conn.execute(f"DELETE FROM {ROWS.name}")
         conn.execute(f"DELETE FROM {PAIRINGS.name}")
+        conn.execute(f"DELETE FROM {TARGETS.name}")
+        conn.executemany(f"INSERT INTO {TARGETS.name} ({TARGETS.names(['position', 'blocking_avg'])}) VALUES (?,?)",
+                         sorted(parsed["targets"].items()))
         conn.executemany(f"INSERT OR REPLACE INTO {PAIRINGS.name} ({PAIRINGS.names(pairing_keys)}) VALUES (?,?,?,?)",
                          [(s["id"], i, json.dumps(s), json.dumps(d)) for i, (s, d) in enumerate(parsed["pairings"])])
         conn.executemany(f"INSERT INTO {ROWS.name} ({ROWS.names([c.key for c in stored])}) "
@@ -90,7 +94,17 @@ def purge():
     try:
         conn.execute(f"DELETE FROM {ROWS.name}")
         conn.execute(f"DELETE FROM {PAIRINGS.name}")
+        conn.execute(f"DELETE FROM {TARGETS.name}")
         conn.commit()
+    finally:
+        conn.close()
+
+
+def blocking_averages():
+    """{position: blocking average in hours}, as read from the last imported PDF."""
+    conn = bid_connect()
+    try:
+        return {r[0]: r[1] for r in conn.execute(f"SELECT {TARGETS.n('position')}, {TARGETS.n('blocking_avg')} FROM {TARGETS.name}")}
     finally:
         conn.close()
 
@@ -173,6 +187,7 @@ def monthly_payload():
         trip["win_start"], trip["win_end"] = windows.get(r["trip_key"], (None, None))
         trips.append(trip)
     return {"trips": trips, "details": monthly["details"], "highlight_color": catalog.load_pairings()[0]["highlight_color"],
+            "blocking_avg": blocking_averages(), "target_margin": monthly["target_margin"],
             "config_error": error, "last_upload": last}
 
 

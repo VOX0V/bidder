@@ -33,6 +33,7 @@ HEADER = """# bidder: fields imported and shown in the data tab (one row per leg
 # monthly: options of the monthly table (home page). Optional.
 #   band    : trip fields shown in each band, joined by a space (trip_* fields only, see "Available fields")
 #   details : how a trip opens when clicked: popup or panel
+#   target_margin : hours either side of the blocking average that make the target range (Target line of the monthly table)
 # A field shown in a band must also be listed in fields (otherwise it is not imported and nothing is shown).
 #
 # pairings: options of the Pairings tab and of the import. Optional.
@@ -45,7 +46,7 @@ HEADER = """# bidder: fields imported and shown in the data tab (one row per leg
 #                       Example:  pay_scale: { credit: { red: 80, green: 140 } }
 """
 
-MONTHLY_DEFAULT = {"band": ["trip_id"], "details": "popup"}
+MONTHLY_DEFAULT = {"band": ["trip_id"], "details": "popup", "target_margin": 2.5}
 BAND_FIELDS = [k for k, _l, kind, _n in CATALOG if k.startswith("trip_") and kind != "longtext"]
 DETAILS_MODES = ("popup", "panel")
 GROUP_NAMES = {1: "Single day", 2: "Two days", 3: "Three days", 4: "Four days", 5: "Five days", 6: "Six days", 7: "Seven days"}
@@ -67,6 +68,7 @@ def default_yaml():
     for key in MONTHLY_DEFAULT["band"]:
         out.append(f"    - {key}")
     out.append(f"  details: {MONTHLY_DEFAULT['details']}")
+    out.append(f"  target_margin: {MONTHLY_DEFAULT['target_margin']}")
     out.append("")
     out.append("pairings:")
     out.append(f"  details: {PAIRINGS_DEFAULT['details']}")
@@ -95,8 +97,8 @@ def _parse_monthly(raw):
     """Return (options of the monthly table, errors)."""
     if raw is None:
         return dict(MONTHLY_DEFAULT), []
-    if not isinstance(raw, dict) or set(raw) - {"band", "details"}:
-        return None, ["monthly: a mapping with the keys band and details is expected."]
+    if not isinstance(raw, dict) or set(raw) - set(MONTHLY_DEFAULT):
+        return None, [f"monthly: a mapping with the keys {', '.join(MONTHLY_DEFAULT)} is expected."]
     errors = []
     band = raw.get("band", MONTHLY_DEFAULT["band"])
     if isinstance(band, str):
@@ -110,7 +112,10 @@ def _parse_monthly(raw):
     details = raw.get("details", MONTHLY_DEFAULT["details"])
     if details not in DETAILS_MODES:
         errors.append("monthly.details: popup or panel expected.")
-    return (None, errors) if errors else ({"band": list(band), "details": details}, [])
+    margin = raw.get("target_margin", MONTHLY_DEFAULT["target_margin"])
+    if not _number(margin) or not 0 < margin <= 24:
+        errors.append("monthly.target_margin: a number of hours between 0 and 24 is expected.")
+    return (None, errors) if errors else ({"band": list(band), "details": details, "target_margin": margin}, [])
 
 
 def _number(value):

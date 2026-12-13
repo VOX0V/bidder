@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11
+- My account: new Position (CA or FO), next to the minimum time between pairings ("Bid preferences" card).
+- Import: the blocking average of each position (CA, FO) is read from the summary table of the PDF (table `bid_targets`).
+  Import the PDF again to fill it.
+- Monthly: a Target / Actual / Missing line under the header. Target = blocking average of your position +/- `monthly.target_margin`
+  hours (default 2.5), Actual = credit of the selected pairings, Missing = what is missing to reach the range (Excess when above it).
+- Monthly: pairings too close to a selected pairing are no longer removed, they are greyed out and cannot be clicked.
+- Monthly: new Suggest button. It keeps the selection, then adds pairings (highlighted first, then the others) until the total enters the
+  target range, and shows them as a preview to accept or cancel. The rules are in `appdata/suggest.yml` (created at startup):
+  constraints (not_off_day, not_hidden, respect_gap), priorities (highlighted, earliest, latest, highest_credit, lowest_credit)
+  and stay_in_target. A new rule is one function in `app/suggest.py` plus its name in the file.
+- Breaking (personal databases): `user_prefs` gained the column `position`. Drop the table of each user once
+  (`DROP TABLE user_prefs`), it only holds the preferences saved with 0.10.
+
 ## 0.10
 - My account: new "Min time between pairings" (HH:MM). In the Monthly view, selecting a pairing hides every pairing that starts less
   than this time after its end, or ends less than this time before its start (end of the last duty to the report of the first duty).
