@@ -3,7 +3,7 @@ import re
 
 from flask import Blueprint, jsonify, render_template, request
 
-from . import bids, suggest, userdata
+from . import bids, catalog, suggest, summary, userdata
 from .auth import login_required
 from .userdata import KEY_RE
 
@@ -179,3 +179,19 @@ def api_filters():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"saved": True})
+
+
+@main_bp.route("/api/summary")
+@login_required
+def api_summary():
+    position = userdata.prefs()["position"]
+    average = bids.blocking_averages().get(position) if position else None
+    bounds = bids.month_bounds()
+    if bounds is None:
+        return jsonify({"month": None, "position": position, "has_average": average is not None})
+    keys = userdata.selected_keys()
+    details = bids.pairing_details({k.partition("|")[0] for k in keys})
+    result = summary.compute(details, keys, bounds[0], bounds[1], userdata.pay_settings(), average,
+                             catalog.load_monthly()[0]["target_margin"])
+    result.update(position=position, has_average=average is not None)
+    return jsonify(result)

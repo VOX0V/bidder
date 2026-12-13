@@ -4,7 +4,7 @@
   var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], blockingAvg = {}, position = null, margin = 2.5, preview = new Set(), showHidden = false, axis = null, openKey = null, openDay = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], monthFirst = null, monthLast = null, preview = new Set(), showHidden = false, axis = null, openKey = null, openDay = null, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -139,6 +139,12 @@
       col.style.width = DAY_W + "px";
       body.appendChild(col);
     }
+    [monthFirst, monthLast == null ? null : monthLast + 1].forEach(function (edge) {   /* red lines: the calculations stay between them */
+      if (edge == null || edge < axis.first || edge - axis.first > axis.n) return;
+      var line = el("div", "mt-month");
+      line.style.left = Math.max(0, (edge - axis.first) * DAY_W - 1) + "px";
+      body.appendChild(line);
+    });
     visible.forEach(function (t) {
       var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : "") +
         (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : "") +
@@ -162,29 +168,11 @@
     $("show-hidden").setAttribute("aria-pressed", showHidden ? "true" : "false");
     $("show-hidden").textContent = showHidden ? "Hide hidden pairings" : "Show hidden pairings";
     $("sel-count").textContent = selected.size;
-    updateTarget();
     var skipped = trips.length - placed.length;
     if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
   }
 
-  /* ---- target: blocking average of the position +/- margin, against the credit of the selected pairings ---- */
-
   function hours(minutes) { return window.bidder.minutes(minutes); }
-
-  function updateTarget() {
-    var avg = position ? blockingAvg[position] : null;
-    $("target").hidden = false;
-    $("t-need").hidden = !!position;
-    $("t-nodata").hidden = !position || avg != null;
-    $("t-values").hidden = avg == null;
-    if (avg == null) return;
-    var low = Math.round((avg - margin) * 60), high = Math.round((avg + margin) * 60);
-    var actual = trips.reduce(function (sum, t) { return sum + (selected.has(t.trip_key) ? (t.trip_credit || 0) : 0); }, 0);
-    $("t-target").textContent = hours(low) + " \u2013 " + hours(high);
-    $("t-actual").textContent = hours(actual);
-    $("t-missing-label").textContent = actual > high ? "Excess" : "Missing";
-    $("t-missing").textContent = hours(actual < low ? low - actual : actual > high ? actual - high : 0);
-  }
 
   /* ---- suggestion: computed by the server (rules in suggest.yml), shown as a preview to accept or cancel ---- */
 
@@ -218,6 +206,7 @@
       if (!r.ok) throw new Error("save failed");
       keys.forEach(function (k) { selected.add(k); });
       clearPreview(); render();
+      document.dispatchEvent(new Event("bidder:selection"));
     }).catch(function () { $("msg").textContent = "Could not save the suggestion."; });
   }
 
@@ -236,6 +225,7 @@
       if (!r.ok) throw new Error("save failed");
       if (want) selected.add(key); else selected.delete(key);
       clearPreview(); render(); updateStar();
+      document.dispatchEvent(new Event("bidder:selection"));
       $("detail-msg").textContent = "";
     }).catch(function () { $("detail-msg").textContent = "Could not save your selection."; });
   }
@@ -359,9 +349,7 @@
     payload.selected.forEach(function (k) { selected.add(k); });
     marks = payload.marks || {};
     minGap = payload.min_gap || null;
-    blockingAvg = payload.blocking_avg || {};
-    position = payload.position || null;
-    margin = payload.target_margin != null ? payload.target_margin : margin;
+    if (payload.month) { monthFirst = dayNumber(payload.month[0]); monthLast = dayNumber(payload.month[1]); }
     if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
     (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;

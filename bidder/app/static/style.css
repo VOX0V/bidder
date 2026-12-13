@@ -128,3 +128,5 @@ input.hour { width:4.5em; }
 .filterbar label.inline { flex-direction:row; align-items:center; gap:4px; }
 .filterbar input[type="number"] { width:5.5em; }
 .filterbar input:not([type]), .filterbar input[type="text"] { width:5em; }
+.targetbar { display:flex; flex-wrap:wrap; gap:6px 22px; align-items:center; padding:6px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+.mt-month { position:absolute; top:0; bottom:0; width:2px; background:#d32f2f; z-index:2; pointer-events:none; }

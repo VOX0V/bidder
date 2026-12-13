@@ -4,6 +4,7 @@ Tables and columns are defined in schema.yml; this module refers to columns by k
 bid_rows: one row per leg and per operating date of the trip, carrying its trip, day and duty-period data (see catalog.py).
 pairings: one row per trip (card and details of the Pairings tab). uploads: import history.
 """
+import datetime as dt
 import json
 import re
 
@@ -100,6 +101,38 @@ def purge():
         conn.close()
 
 
+def month_bounds():
+    """(first day, last day) of the calendar month of the earliest trip, or None: the period of every monthly calculation."""
+    conn = bid_connect()
+    try:
+        row = conn.execute(f"SELECT MIN({ROWS.n('trip_start')}) FROM {ROWS.name}").fetchone()
+    finally:
+        conn.close()
+    try:
+        day = dt.date.fromisoformat(row[0]) if row and row[0] else None
+    except ValueError:
+        day = None
+    if day is None:
+        return None
+    first = day.replace(day=1)
+    return first, (first.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
+
+
+def pairing_details(ids):
+    """{pairing id: full detail (duties and legs)} for the given ids."""
+    ids, found = list(ids), {}
+    conn = bid_connect()
+    try:
+        for i in range(0, len(ids), 400):
+            chunk = ids[i:i + 400]
+            rows = conn.execute(f"SELECT {PAIRINGS.n('pairing_id')} AS id, {PAIRINGS.n('detail')} AS detail FROM {PAIRINGS.name} "
+                                f"WHERE {PAIRINGS.n('pairing_id')} IN ({','.join('?' * len(chunk))})", chunk).fetchall()
+            found.update({r["id"]: json.loads(r["detail"]) for r in rows})
+    finally:
+        conn.close()
+    return found
+
+
 def blocking_averages():
     """{position: blocking average in hours}, as read from the last imported PDF."""
     conn = bid_connect()
@@ -187,7 +220,7 @@ def monthly_payload():
         trip["win_start"], trip["win_end"] = windows.get(r["trip_key"], (None, None))
         trips.append(trip)
     return {"trips": trips, "details": monthly["details"], "highlight_color": catalog.load_pairings()[0]["highlight_color"],
-            "blocking_avg": blocking_averages(), "target_margin": monthly["target_margin"],
+            "month": [d.isoformat() for d in month_bounds() or ()] or None,
             "config_error": error, "last_upload": last}
 
 

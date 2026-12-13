@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13
+- The Target bar now sits under the Filters bar and is shown on Pairings and Monthly. It shows Target / Actual / Missing (Excess),
+  worked days and off days, the estimated net pay of the month (credit pay after tax + per diems, from My account), and the average
+  pay per worked day and per duty hour.
+- Every figure covers the calendar month of the bid package only (first day to last day). Monthly draws a red line before the first
+  and after the last day of that month. A pairing crossing a red line counts for its days inside the month: credit and duty are taken
+  per duty day, per diems are shared in proportion to the days inside the month. A pairing entirely inside the month uses its own totals.
+- Worked days = days covered by the selected pairings; off days = the other days of the month.
+
 ## 0.12
 - New Filters bar under the header on Pairings and Monthly, with the filters of both pages. It is shared (changing page keeps the
   values) and saved in the personal database (table `user_filters`, created on demand). Each page applies the filters its data supports:
