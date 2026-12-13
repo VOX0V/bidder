@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10
+- My account: new "Min time between pairings" (HH:MM). In the Monthly view, selecting a pairing hides every pairing that starts less
+  than this time after its end, or ends less than this time before its start (end of the last duty to the report of the first duty).
+- Pairings: the popup has Normal / Highlight / Hide buttons, saved in the personal database and valid for every operating date of the
+  pairing. Monthly shows highlighted pairings in the color set by `pairings.highlight_color`, hides the hidden ones, and has a button to show them.
+- Pairings: cards are grouped by number of days under separators (texts in `pairings.group_labels`); the 1 2 3 4 day filters are removed.
+- Pairings: "Report from" takes an hour only. The "Pay per" selector is removed: each card shows pay / credit hour, duty hour, day and
+  TAFB hour, each colored on its own scale (`pairings.pay_scale`, otherwise lowest to highest shown). Sort: PDF order, Credit, Duty, Day, TAFB,
+  applied inside each group.
+- New personal tables `user_prefs` and `pairing_marks` (created on demand, no re-login needed). The personal tables are now all created on
+  first use.
+
 ## 0.9
 - My account: shows the net hourly rate per credit hour (rate x (1 - tax)).
 - Pairings: "Pay per" selector (day, duty hour, TAFB hour) that drives the figure on the cards, the sort and the colors; the details window shows the three values.

@@ -38,12 +38,21 @@ HEADER = """# bidder: fields imported and shown in the data tab (one row per leg
 # pairings: options of the Pairings tab and of the import. Optional.
 #   details           : how a pairing opens when clicked: popup or panel
 #   deadhead_prefixes : a flight whose code starts with one of these prefixes is a deadhead (applied at import)
+#   group_labels      : separator text above each group of pairings, by number of days (1, 2, 3...)
+#   highlight_color   : color of a highlighted pairing in the Monthly view (#rrggbb)
+#   pay_scale         : optional, per pay value (credit, duty, day, tafb): red and green = the amounts shown in red and in green
+#                       (colors in between are interpolated). Without it, the lowest and the highest of the pairings shown are used.
+#                       Example:  pay_scale: { credit: { red: 80, green: 140 } }
 """
 
 MONTHLY_DEFAULT = {"band": ["trip_id"], "details": "popup"}
 BAND_FIELDS = [k for k, _l, kind, _n in CATALOG if k.startswith("trip_") and kind != "longtext"]
 DETAILS_MODES = ("popup", "panel")
-PAIRINGS_DEFAULT = {"details": "popup", "deadhead_prefixes": ["AC_", "QK_"]}
+GROUP_NAMES = {1: "Single day", 2: "Two days", 3: "Three days", 4: "Four days", 5: "Five days", 6: "Six days", 7: "Seven days"}
+PAIRINGS_DEFAULT = {"details": "popup", "deadhead_prefixes": ["AC_", "QK_"], "highlight_color": "#ffd54a",
+                    "group_labels": {n: f"{name} pairing" for n, name in GROUP_NAMES.items()}, "pay_scale": {}}
+PAY_VALUES = ("credit", "duty", "day", "tafb")
+COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
 PREFIX_RE = re.compile(r"[A-Za-z0-9_]{1,20}")
 
 
@@ -64,6 +73,10 @@ def default_yaml():
     out.append("  deadhead_prefixes:")
     for prefix in PAIRINGS_DEFAULT["deadhead_prefixes"]:
         out.append(f"    - {prefix}")
+    out.append(f"  highlight_color: \"{PAIRINGS_DEFAULT['highlight_color']}\"")
+    out.append("  group_labels:")
+    for n, label in PAIRINGS_DEFAULT["group_labels"].items():
+        out.append(f"    {n}: {json.dumps(label, ensure_ascii=False)}")
     out.append("")
     return "\n".join(out)
 
@@ -100,12 +113,16 @@ def _parse_monthly(raw):
     return (None, errors) if errors else ({"band": list(band), "details": details}, [])
 
 
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _parse_pairings(raw):
     """Return (options of the Pairings tab and of the import, errors)."""
     if raw is None:
-        return dict(PAIRINGS_DEFAULT), []
-    if not isinstance(raw, dict) or set(raw) - {"details", "deadhead_prefixes"}:
-        return None, ["pairings: a mapping with the keys details and deadhead_prefixes is expected."]
+        return {k: (dict(v) if isinstance(v, dict) else v) for k, v in PAIRINGS_DEFAULT.items()}, []
+    if not isinstance(raw, dict) or set(raw) - set(PAIRINGS_DEFAULT):
+        return None, [f"pairings: a mapping with the keys {', '.join(PAIRINGS_DEFAULT)} is expected."]
     errors = []
     details = raw.get("details", PAIRINGS_DEFAULT["details"])
     if details not in DETAILS_MODES:
@@ -115,7 +132,27 @@ def _parse_pairings(raw):
         prefixes = [prefixes]
     if not isinstance(prefixes, list) or not all(isinstance(p, str) and PREFIX_RE.fullmatch(p) for p in prefixes):
         errors.append("pairings.deadhead_prefixes: a list of flight code prefixes (letters, digits, underscore) is expected.")
-    return (None, errors) if errors else ({"details": details, "deadhead_prefixes": list(prefixes)}, [])
+    color = raw.get("highlight_color", PAIRINGS_DEFAULT["highlight_color"])
+    if not isinstance(color, str) or not COLOR_RE.fullmatch(color):
+        errors.append("pairings.highlight_color: a color like #ffd54a is expected.")
+    labels = raw.get("group_labels", PAIRINGS_DEFAULT["group_labels"])
+    if not isinstance(labels, dict) or not all(isinstance(k, int) and 1 <= k <= 99 and isinstance(v, str) and 0 < len(v.strip()) <= 60
+                                               for k, v in labels.items()):
+        errors.append("pairings.group_labels: a mapping from a number of days to a text (60 characters at most) is expected.")
+    scale = raw.get("pay_scale", {})
+    if scale is None:
+        scale = {}
+    if not isinstance(scale, dict) or set(scale) - set(PAY_VALUES):
+        errors.append(f"pairings.pay_scale: a mapping with the keys {', '.join(PAY_VALUES)} is expected.")
+    else:
+        for key, item in scale.items():
+            if not isinstance(item, dict) or set(item) - {"red", "green"} or not all(_number(v) for v in item.values()) \
+                    or ("red" in item) != ("green" in item) or item.get("red") == item.get("green") and "red" in item:
+                errors.append(f"pairings.pay_scale.{key}: red and green, two different numbers, are expected.")
+    if errors:
+        return None, errors
+    return {"details": details, "deadhead_prefixes": list(prefixes), "highlight_color": color,
+            "group_labels": {int(k): v.strip() for k, v in labels.items()}, "pay_scale": scale}, []
 
 
 def parse_config(text):
@@ -221,10 +258,10 @@ def load_pairings():
     text = read_yaml_text()
     cfg, errors = parse_config(text)
     if errors:
-        return dict(PAIRINGS_DEFAULT), " ".join(errors)
+        return _parse_pairings(None)[0], " ".join(errors)
     try:
         data = yaml.safe_load(text) or {}
     except yaml.YAMLError:
-        return dict(PAIRINGS_DEFAULT), "Invalid YAML."
+        return _parse_pairings(None)[0], "Invalid YAML."
     pairings, _errors = _parse_pairings(data.get("pairings"))
     return pairings, None

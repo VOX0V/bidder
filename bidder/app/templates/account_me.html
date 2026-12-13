@@ -14,5 +14,9 @@
 <div class="field"><label for="exchange_rate">Exchange rate (CAD for 1 USD)</label><input id="exchange_rate" name="exchange_rate" inputmode="decimal" value="{{ pay.exchange_rate if pay.exchange_rate is not none else '' }}"></div>
 </div><button class="btn">Save</button></form>
 {% if pay.hourly_rate is not none and pay.tax_percent is not none %}<p><strong>Net hourly rate per credit hour: ${{ '%.2f' % (pay.hourly_rate * (1 - pay.tax_percent / 100)) }}</strong><br><span class="muted">${{ '%.2f' % pay.hourly_rate }} × (1 − {{ pay.tax_percent }}%)</span></p>{% endif %}</div>
+<div class="card"><h3>Pairings</h3><p class="muted">Monthly view: when you select a pairing, every pairing that starts less than this time after its end, or ends less than this time before its start, is hidden. Leave empty to disable.</p>
+<form method="post" action="{{ url_for('accounts.save_prefs') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="grid">
+<div class="field"><label for="min_gap">Min time between pairings (HH:MM)</label><input id="min_gap" name="min_gap" placeholder="11:30" pattern="\d{1,2}:[0-5]\d" maxlength="5" value="{{ min_gap }}"></div>
+</div><button class="btn">Save</button></form></div>
 <div class="card"><h3>Sessions</h3><form method="post" action="{{ url_for('accounts.revoke_my_sessions') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn secondary" data-confirm="Sign out all your sessions, including this one?">Sign out all my sessions</button></form></div>
 {% endblock %}

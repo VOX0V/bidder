@@ -12,9 +12,17 @@ from .db import current_username, user_connect
 SELECTION = schema.table("selection")
 OFF_DAYS = schema.table("off_days")
 PAY = schema.table("pay_settings")
+PREFS = schema.table("user_prefs")
+MARKS = schema.table("pairing_marks")
+TABLES = (SELECTION, OFF_DAYS, PAY, PREFS, MARKS)
 
 MAX_SELECTION = 5000
 MAX_OFF_DAYS = 400
+MAX_MARKS = 5000
+MARK_VALUES = ("hide", "highlight")
+PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
+GAP_RE = re.compile(r"(\d{1,2}):([0-5]\d)")
+MAX_GAP = 72 * 60
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 KEY_RE = re.compile(r"[A-Za-z0-9_.:|-]{1,80}")
 PAY_KEYS = ["hourly_rate", "tax_percent", "exchange_rate"]
@@ -22,18 +30,21 @@ PAY_LIMITS = {"hourly_rate": (0, 10000, "Hourly rate"), "tax_percent": (0, 100, 
               "exchange_rate": (0.01, 100, "Exchange rate")}
 
 
-def init_user_db(username):
+def _open(username):
+    """Connection to the personal database; creates any missing table first (no re-login needed after an update)."""
     conn = user_connect(username)
-    try:
-        for table in (SELECTION, OFF_DAYS, PAY):
-            conn.execute(table.create_sql())
-        conn.commit()
-    finally:
-        conn.close()
+    for table in TABLES:
+        conn.execute(table.create_sql())
+    conn.commit()
+    return conn
+
+
+def init_user_db(username):
+    _open(username).close()
 
 
 def selected_keys(username=None):
-    conn = user_connect(username or current_username())
+    conn = _open(username or current_username())
     try:
         return [r[0] for r in conn.execute(
             f"SELECT {SELECTION.n('trip_key')} FROM {SELECTION.name} ORDER BY {SELECTION.n('added_at')}, {SELECTION.n('trip_key')}")]
@@ -44,7 +55,7 @@ def selected_keys(username=None):
 def set_selected(trip_key, selected, username=None):
     if not isinstance(trip_key, str) or not KEY_RE.fullmatch(trip_key):
         raise ValueError("Invalid trip key.")
-    conn = user_connect(username or current_username())
+    conn = _open(username or current_username())
     try:
         if selected:
             if conn.execute(f"SELECT COUNT(*) FROM {SELECTION.name}").fetchone()[0] >= MAX_SELECTION:
@@ -59,7 +70,7 @@ def set_selected(trip_key, selected, username=None):
 
 
 def off_days(username=None):
-    conn = user_connect(username or current_username())
+    conn = _open(username or current_username())
     try:
         return [r[0] for r in conn.execute(f"SELECT {OFF_DAYS.n('day')} FROM {OFF_DAYS.name} ORDER BY {OFF_DAYS.n('day')}")]
     finally:
@@ -73,7 +84,7 @@ def set_off_day(day, off, username=None):
         datetime.strptime(day, "%Y-%m-%d")
     except ValueError:
         raise ValueError("Invalid date.") from None
-    conn = user_connect(username or current_username())
+    conn = _open(username or current_username())
     try:
         if off:
             if conn.execute(f"SELECT COUNT(*) FROM {OFF_DAYS.name}").fetchone()[0] >= MAX_OFF_DAYS:
@@ -88,7 +99,7 @@ def set_off_day(day, off, username=None):
 
 def pay_settings(username=None):
     """{'hourly_rate', 'tax_percent', 'exchange_rate'}; a value is None until the user sets it."""
-    conn = user_connect(username or current_username())
+    conn = _open(username or current_username())
     try:
         row = conn.execute(f"SELECT {PAY.select(PAY_KEYS)} FROM {PAY.name} WHERE {PAY.n('id')}=1").fetchone()
     finally:
@@ -113,9 +124,71 @@ def _number(raw, key):
 def set_pay_settings(raw, username=None):
     """raw: dict of the form values (strings). An empty value clears the setting."""
     values = [_number(raw.get(k), k) for k in PAY_KEYS]
-    conn = user_connect(username or current_username())
+    conn = _open(username or current_username())
     try:
         conn.execute(f"INSERT OR REPLACE INTO {PAY.name} ({PAY.names(['id'] + PAY_KEYS)}) VALUES (1, ?, ?, ?)", values)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def marks(username=None):
+    """{pairing_id: 'hide' | 'highlight'}, applied to every operating date of the pairing."""
+    conn = _open(username or current_username())
+    try:
+        return {r[0]: r[1] for r in conn.execute(f"SELECT {MARKS.n('pairing_id')}, {MARKS.n('mark')} FROM {MARKS.name}")}
+    finally:
+        conn.close()
+
+
+def set_mark(pairing_id, mark, username=None):
+    """mark: 'hide', 'highlight' or 'none' (clears the mark)."""
+    if not isinstance(pairing_id, str) or not PAIRING_ID_RE.fullmatch(pairing_id):
+        raise ValueError("Invalid pairing id.")
+    if mark not in MARK_VALUES + ("none",):
+        raise ValueError("Invalid mark.")
+    conn = _open(username or current_username())
+    try:
+        if mark == "none":
+            conn.execute(f"DELETE FROM {MARKS.name} WHERE {MARKS.n('pairing_id')}=?", (pairing_id,))
+        else:
+            if conn.execute(f"SELECT COUNT(*) FROM {MARKS.name}").fetchone()[0] >= MAX_MARKS:
+                raise ValueError("Mark limit reached.")
+            conn.execute(f"INSERT OR REPLACE INTO {MARKS.name} ({MARKS.names(['pairing_id', 'mark'])}) VALUES (?, ?)",
+                         (pairing_id, mark))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def min_gap(username=None):
+    """Minimum time between two pairings, in minutes (None = not set)."""
+    conn = _open(username or current_username())
+    try:
+        row = conn.execute(f"SELECT {PREFS.n('min_gap')} FROM {PREFS.name} WHERE {PREFS.n('id')}=1").fetchone()
+    finally:
+        conn.close()
+    return row[0] if row else None
+
+
+def gap_text(minutes):
+    return "" if minutes is None else f"{minutes // 60}:{minutes % 60:02d}"
+
+
+def set_min_gap(raw, username=None):
+    """raw: 'HH:MM' (e.g. 11:30). An empty value clears the setting."""
+    raw = (raw or "").strip()
+    value = None
+    if raw:
+        m = GAP_RE.fullmatch(raw)
+        if not m:
+            raise ValueError("Minimum time between pairings: use the format HH:MM (e.g. 11:30).")
+        value = int(m.group(1)) * 60 + int(m.group(2))
+        if not 0 < value <= MAX_GAP:
+            raise ValueError(f"Minimum time between pairings: a value between 0:01 and {gap_text(MAX_GAP)} is expected.")
+    conn = _open(username or current_username())
+    try:
+        conn.execute(f"INSERT OR REPLACE INTO {PREFS.name} ({PREFS.names(['id', 'min_gap'])}) VALUES (1, ?)", (value,))
         conn.commit()
     finally:
         conn.close()

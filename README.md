@@ -15,8 +15,10 @@ table and as a data table (one row per leg), with trip filters and a per-user tr
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
 - **Pairings**: one card per pairing (days, operating dates, route, duty, credit, TAFB, per diems, deadhead badge); click for the
   details day by day (legs, duty, hotel, layover). Popup or panel and the deadhead prefixes are set in the `pairings` section of the fields YAML.
-- **Pay**: hourly rate per credit hour, tax rate and USD to CAD rate are set in My account. The Pairings cards then show the average pay per day
-  (net credit pay + per diems), colored from red (lowest) to green (highest), with filters (report time, days, deadheads, donuts) and a sort by pay. The pay can be shown per day, per duty hour or per TAFB hour.
+- **Pay**: hourly rate per credit hour, tax rate and USD to CAD rate are set in My account. Each Pairings card then shows the average pay per
+  credit hour, duty hour, day and TAFB hour (net credit pay + per diems), each colored from red to green on its own scale, with filters (report hour,
+  deadheads, donuts), a sort by any of the four values, and one separator per number of days. In the popup, a pairing can be highlighted or hidden
+  in the Monthly view. My account also sets the minimum time between pairings used by Monthly when a pairing is selected.
 - **Database schema**: every table and column of `bid.db` is defined in `app/schema.yml` (position, key, real name, type).
   The code and `fields.yml` use the keys; the real column names can be renamed in the file (then delete `bid.db` and import the PDF again).
 - **Administration** (admins only): import a bid package PDF (one row per leg and per operating date), purge the data, edit the imported fields (YAML: choose, rename, order).

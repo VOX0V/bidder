@@ -1,17 +1,15 @@
 {% extends "base.html" %}{% block title %}Pairings · bidder{% endblock %}
 {% block content %}
 <div class="bar filters">
-  <label>Report from <input id="f-report" type="time"></label>
-  <fieldset id="f-days" class="inline"><legend>Days</legend></fieldset>
+  <label>Report from (hour) <input id="f-report" type="number" min="0" max="23" step="1" placeholder="6" class="hour"></label>
   <label>Deadheads <select id="f-dh"><option value="any">Any</option><option value="without">Without DH</option><option value="only">Only DH</option></select></label>
   <label><input id="f-donut" type="checkbox"> Hide donuts</label>
-  <label>Pay per <select id="f-unit"><option value="day">Day</option><option value="duty">Duty hour</option><option value="tafb">TAFB hour</option></select></label>
-  <label>Sort <select id="f-sort"><option value="pdf">PDF order</option><option value="pay">Average pay per day</option></select></label>
+  <label>Sort <select id="f-sort"><option value="pdf">PDF order</option><option value="credit">Credit</option><option value="duty">Duty</option><option value="day">Day</option><option value="tafb">TAFB</option></select></label>
   <button id="f-reset" class="btn secondary" type="button">Reset</button>
   <span id="filters-active" class="badge" hidden>Filters active</span>
 </div>
 <div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span></div>
-<p id="pay-hint" class="muted" hidden>Set your hourly rate and tax rate in <a href="{{ url_for('accounts.me') }}">My account</a> to see the average pay per day.</p>
+<p id="pay-hint" class="muted" hidden>Set your hourly rate and tax rate in <a href="{{ url_for('accounts.me') }}">My account</a> to see the average pay.</p>
 <p id="fx-hint" class="muted" hidden>Set the exchange rate in <a href="{{ url_for('accounts.me') }}">My account</a> to include the US per diems.</p>
 <p id="msg" role="status" class="muted"></p>
 <div id="pairings" class="pairings"></div>
@@ -20,6 +18,10 @@
     <div class="detail-top"><h3 id="detail-title"></h3>
       <span><button id="detail-close" class="btn secondary" type="button">Close</button></span></div>
     <p id="detail-msg" role="status" class="muted"></p>
+    <p class="mark-row"><span class="muted">Monthly view:</span>
+      <button id="mark-none" class="btn secondary" type="button" data-mark="none">Normal</button>
+      <button id="mark-highlight" class="btn secondary" type="button" data-mark="highlight">Highlight</button>
+      <button id="mark-hide" class="btn secondary" type="button" data-mark="hide">Hide</button></p>
     <dl id="detail-summary" class="summary"></dl>
     <div id="detail-occurrences"></div>
     <div id="detail-duties"></div>

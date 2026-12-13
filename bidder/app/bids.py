@@ -156,6 +156,12 @@ def monthly_payload():
     try:
         rows = conn.execute(f"SELECT {ROWS.select(keys)} FROM {ROWS.name} WHERE {id_} IN "
                             f"(SELECT MIN({id_}) FROM {ROWS.name} GROUP BY {key_}) ORDER BY {id_}").fetchall()
+        windows = {}                                                  # trip_key -> (start, end) as "YYYY-MM-DDTHH:MM"
+        for r in conn.execute(f"SELECT {PAIRINGS.n('summary')} AS summary FROM {PAIRINGS.name}"):
+            summary = json.loads(r["summary"])
+            for day, occ in zip(summary["dates"], summary["occurrences"]):
+                if occ.get("start_time") and occ.get("end_time") and occ.get("end_date"):
+                    windows[f"{summary['id']}|{day}"] = (f"{occ['start_date']}T{occ['start_time']}", f"{occ['end_date']}T{occ['end_time']}")
         last = _last_upload(conn)
     finally:
         conn.close()
@@ -164,8 +170,10 @@ def monthly_payload():
         parts = [_fmt(r[f], catalog.KNOWN[f][1]) for f in monthly["band"]]
         trip = {k: r[k] for k in MONTHLY_KEYS}
         trip["label"] = " ".join(x for x in parts if x) or r["trip_id"] or ""
+        trip["win_start"], trip["win_end"] = windows.get(r["trip_key"], (None, None))
         trips.append(trip)
-    return {"trips": trips, "details": monthly["details"], "config_error": error, "last_upload": last}
+    return {"trips": trips, "details": monthly["details"], "highlight_color": catalog.load_pairings()[0]["highlight_color"],
+            "config_error": error, "last_upload": last}
 
 
 def trip_detail(trip_key):
@@ -207,6 +215,8 @@ def pairings_payload():
     finally:
         conn.close()
     return {"pairings": [json.loads(r["summary"]) for r in rows], "details": options["details"],
+            "group_labels": options["group_labels"], "pay_scale": options["pay_scale"],
+            "highlight_color": options["highlight_color"],
             "config_error": error, "last_upload": last}
 
 

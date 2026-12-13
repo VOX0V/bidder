@@ -113,3 +113,17 @@ tables:
       - {position: 2, key: hourly_rate, name: hourly_rate, type: real, note: "CAD per credit hour, before tax"}
       - {position: 3, key: tax_percent, name: tax_percent, type: real, note: "tax rate in percent"}
       - {position: 4, key: exchange_rate, name: exchange_rate, type: real, note: "CAD for 1 USD"}
+
+  user_prefs:
+    database: user
+    name: user_prefs
+    columns:
+      - {position: 1, key: id, name: id, type: integer, primary_key: true, note: "always 1: one row per user"}
+      - {position: 2, key: min_gap, name: min_gap_minutes, type: integer, note: "minimum time between two pairings, in minutes"}
+
+  pairing_marks:
+    database: user
+    name: pairing_marks
+    columns:
+      - {position: 1, key: pairing_id, name: pairing_id, type: text, primary_key: true, note: "pairing ID, every operating date"}
+      - {position: 2, key: mark, name: mark, type: text, note: "hide or highlight (Monthly view)"}

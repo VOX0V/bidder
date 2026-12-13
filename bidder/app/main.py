@@ -28,6 +28,7 @@ def pairings_page():
 def api_pairings():
     payload = bids.pairings_payload()
     payload["pay"] = userdata.pay_settings()
+    payload["marks"] = userdata.marks()
     return jsonify(payload)
 
 
@@ -55,6 +56,8 @@ def api_monthly():
     payload = bids.monthly_payload()
     payload["selected"] = userdata.selected_keys()
     payload["off_days"] = userdata.off_days()
+    payload["marks"] = userdata.marks()
+    payload["min_gap"] = userdata.min_gap()
     return jsonify(payload)
 
 
@@ -117,3 +120,16 @@ def api_off_day_set():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"off": body["off"]})
+
+
+@main_bp.route("/api/pairing-mark", methods=["POST"])
+@login_required
+def api_pairing_mark():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid request."}), 400
+    try:
+        userdata.set_mark(body.get("pairing_id"), body.get("mark"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"mark": body["mark"]})

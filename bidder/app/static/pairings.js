@@ -4,7 +4,7 @@
   var dur = window.bidder.minutes;
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var all = [], pay = {}, openId = null, lastFocus = null;
+  var all = [], pay = {}, marks = {}, groupLabels = {}, payScale = {}, openId = null, lastFocus = null;
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -48,31 +48,23 @@
     var perDiems = (p.meals_cad || 0) + (pay.exchange_rate != null ? (p.meals_us || 0) * pay.exchange_rate : 0);
     var total = net + perDiems;
     return { net: net, perDiems: perDiems, total: total,
-             per: { day: total / p.days, duty: p.duty ? total / (p.duty / 60) : null, tafb: p.tafb ? total / (p.tafb / 60) : null } };
+             per: { credit: p.credit ? total / (p.credit / 60) : null, day: total / p.days, duty: p.duty ? total / (p.duty / 60) : null, tafb: p.tafb ? total / (p.tafb / 60) : null } };
   }
 
-  var UNIT_LABELS = { day: "Pay / day", duty: "Pay / duty hour", tafb: "Pay / TAFB hour" };
+  /* the four pay values of a card, in display order; sorting and colors work on each of them separately */
+  var PAY_VALUES = [["credit", "Pay / credit hour", 2], ["duty", "Pay / duty hour", 2], ["day", "Pay / day", 0], ["tafb", "Pay / TAFB hour", 2]];
 
-  /* value of the pay unit chosen in "Pay per" (null when it cannot be computed) */
-  function metric(pr) { return pr ? pr.per[$("f-unit").value] : null; }
+  function metric(pr, key) { return pr ? pr.per[key] : null; }
 
   /* ---- filters (reset at every visit on purpose, so that an active filter is never forgotten) ---- */
 
-  function chosenDays() {
-    return Array.prototype.filter.call($("f-days").querySelectorAll("input"), function (i) { return i.checked; })
-      .map(function (i) { return Number(i.value); });
-  }
-
   function isActive() {
-    var boxes = $("f-days").querySelectorAll("input");
-    return !!$("f-report").value || chosenDays().length !== boxes.length || $("f-dh").value !== "any" ||
-      $("f-donut").checked || $("f-sort").value !== "pdf";
+    return $("f-report").value !== "" || $("f-dh").value !== "any" || $("f-donut").checked || $("f-sort").value !== "pdf";
   }
 
   function passes(p) {
     var from = $("f-report").value;
-    if (from && p.report && toMinutes(p.report) < toMinutes(from)) return false;
-    if (chosenDays().indexOf(p.days) < 0) return false;
+    if (from !== "" && p.report && toMinutes(p.report) < Number(from) * 60) return false;
     var dh = $("f-dh").value;
     if ((dh === "without" && p.dh) || (dh === "only" && !p.dh)) return false;
     if ($("f-donut").checked && p.donut) return false;
@@ -89,21 +81,38 @@
     parent.appendChild(box);
   }
 
-  function card(p, pr, hue) {
+  /* 0 = red ... 120 = green; red/green amounts come from pairings.pay_scale, else the lowest/highest shown */
+  function hueOf(key, value, range) {
+    var conf = payScale[key], red = conf ? conf.red : range.min, green = conf ? conf.green : range.max;
+    if (red === green) return 120;
+    return Math.round(120 * Math.max(0, Math.min(1, (value - red) / (green - red))));
+  }
+
+  function card(p, pr, ranges) {
     var b = el("button", "pairing");
     b.type = "button";
-    if (hue != null) { b.setAttribute("data-pay", ""); b.style.setProperty("--pay", "hsl(" + hue + ", 65%, 42%)"); }
+    if (marks[p.id]) b.setAttribute("data-mark", marks[p.id]);
     var head = el("div", "p-head");
     head.appendChild(el("strong", null, p.id));
     head.appendChild(el("span", "muted", p.days + "-day"));
     if (p.donut) head.appendChild(el("span", "badge", "donut"));
     if (p.dh) head.appendChild(el("span", "badge", "DH"));
+    if (marks[p.id]) head.appendChild(el("span", "badge", marks[p.id] === "hide" ? "hidden" : "highlighted"));
     b.appendChild(head);
     b.appendChild(el("div", "p-dates", dateList(p.dates)));
     if (p.route) b.appendChild(el("div", "muted p-route", p.route));
+    var pays = el("div", "p-pays");
+    PAY_VALUES.forEach(function (v) {
+      var value = metric(pr, v[0]);
+      if (value == null) return;
+      var box = el("span", "p-stat p-pay");
+      box.style.setProperty("--c", "hsl(" + hueOf(v[0], value, ranges[v[0]]) + ", 65%, 42%)");
+      box.appendChild(el("small", null, v[1]));
+      box.appendChild(el("strong", null, cash(value, v[2])));
+      pays.appendChild(box);
+    });
+    if (pays.childNodes.length) b.appendChild(pays);
     var stats = el("div", "p-stats");
-    var value = metric(pr);
-    if (value != null) stat(stats, UNIT_LABELS[$("f-unit").value], cash(value, $("f-unit").value === "day" ? 0 : 2));
     stat(stats, "Duty", dur(p.duty));
     stat(stats, "Credit", dur(p.credit));
     stat(stats, "TAFB", dur(p.tafb));
@@ -114,23 +123,29 @@
     return b;
   }
 
+  function groupLabel(n) { return groupLabels[n] || (n + (n === 1 ? " day" : " days") + " pairing"); }
+
   function render() {
     var items = all.filter(passes).map(function (p) { return { p: p, pr: payOf(p) }; });
-    if ($("f-sort").value === "pay") {
-      items.sort(function (a, b) {
-        var x = metric(a.pr), y = metric(b.pr);
-        return (y == null ? -Infinity : y) - (x == null ? -Infinity : x);
-      });
-    }
-    var paid = items.filter(function (i) { return metric(i.pr) != null; }).map(function (i) { return metric(i.pr); });
-    var min = Math.min.apply(null, paid), max = Math.max.apply(null, paid);
+    var ranges = {};                                      /* lowest / highest of each pay value among the pairings shown */
+    PAY_VALUES.forEach(function (v) {
+      var vals = items.map(function (i) { return metric(i.pr, v[0]); }).filter(function (x) { return x != null; });
+      ranges[v[0]] = { min: Math.min.apply(null, vals), max: Math.max.apply(null, vals) };
+    });
+    var key = $("f-sort").value, groups = {};
+    items.forEach(function (i) { (groups[i.p.days] = groups[i.p.days] || []).push(i); });
     var list = $("pairings");
     list.replaceChildren();
-    items.forEach(function (i) {
-      var hue = null;                                     /* 0 = red (lowest pay) ... 120 = green (highest pay) */
-      var v = metric(i.pr);
-      if (v != null) hue = max > min ? Math.round(120 * (v - min) / (max - min)) : 120;
-      list.appendChild(card(i.p, i.pr, hue));
+    Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+      var group = groups[n];
+      if (key !== "pdf") {                                /* the sort applies inside each group */
+        group.sort(function (a, b) {
+          var x = metric(a.pr, key), y = metric(b.pr, key);
+          return (y == null ? -Infinity : y) - (x == null ? -Infinity : x);
+        });
+      }
+      list.appendChild(el("h3", "p-sep", groupLabel(n)));
+      group.forEach(function (i) { list.appendChild(card(i.p, i.pr, ranges)); });
     });
     $("counts").textContent = items.length + " of " + all.length + " pairings";
     $("filters-active").hidden = !isActive();
@@ -142,11 +157,9 @@
 
   function reset() {
     $("f-report").value = "";
-    Array.prototype.forEach.call($("f-days").querySelectorAll("input"), function (i) { i.checked = true; });
     $("f-dh").value = "any";
     $("f-donut").checked = false;
     $("f-sort").value = "pdf";
-    $("f-unit").value = "day";
     render();
   }
 
@@ -164,6 +177,7 @@
      ["Deadhead legs", d.dh ? String(d.dh) : ""],
      ["Net pay (credit)", pr ? cash(pr.net, 2) : ""], ["Per diems", pr ? cash(pr.perDiems, 2) : ""],
      ["Total pay", pr ? cash(pr.total, 2) : ""], ["Pay per day", pr ? cash(pr.per.day, 2) : ""],
+     ["Pay per credit hour", pr && pr.per.credit != null ? cash(pr.per.credit, 2) : ""],
      ["Pay per duty hour", pr && pr.per.duty != null ? cash(pr.per.duty, 2) : ""],
      ["Pay per TAFB hour", pr && pr.per.tafb != null ? cash(pr.per.tafb, 2) : ""]].forEach(function (item) {
       if (item[1] == null || item[1] === "") return;
@@ -210,8 +224,27 @@
     });
   }
 
+  function updateMarks() {
+    var current = openId != null && marks[openId] ? marks[openId] : "none";
+    Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-mark") === current ? "true" : "false");
+    });
+  }
+
+  function setMark(mark) {
+    if (openId == null) return;
+    var id = openId;
+    window.bidder.send("/api/pairing-mark", { pairing_id: id, mark: mark }).then(function (r) {
+      if (!r.ok) throw new Error("save failed");
+      if (mark === "none") delete marks[id]; else marks[id] = mark;
+      updateMarks(); render();
+      $("detail-msg").textContent = "";
+    }).catch(function () { $("detail-msg").textContent = "Could not save the mark."; });
+  }
+
   function openDetail(id, trigger) {
     openId = id;
+    updateMarks();
     lastFocus = trigger || document.activeElement;
     $("detail").hidden = false;
     $("detail-title").textContent = "";
@@ -232,13 +265,16 @@
   }
 
   $("detail-close").addEventListener("click", closeDetail);
+  Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
+    b.addEventListener("click", function () { setMark(b.getAttribute("data-mark")); });
+  });
   $("detail").addEventListener("click", function (event) {
     if (event.target === $("detail") && $("detail").getAttribute("data-mode") === "popup") closeDetail();
   });
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !$("detail").hidden) closeDetail();
   });
-  ["f-report", "f-dh", "f-donut", "f-sort", "f-unit"].forEach(function (id) { $(id).addEventListener("change", render); });
+  ["f-report", "f-dh", "f-donut", "f-sort"].forEach(function (id) { $(id).addEventListener("change", render); });
   $("f-report").addEventListener("input", render);
   $("f-reset").addEventListener("click", reset);
 
@@ -247,19 +283,13 @@
     .then(function (payload) {
       all = payload.pairings;
       pay = payload.pay || {};
+      marks = payload.marks || {};
+      groupLabels = payload.group_labels || {};
+      payScale = payload.pay_scale || {};
+      if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
       $("detail").setAttribute("data-mode", payload.details === "panel" ? "panel" : "popup");
       if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " \u00b7 " + payload.last_upload.uploaded_at + " UTC";
       if (payload.config_error) $("msg").textContent = "Configuration error, defaults used: " + payload.config_error;
-      var days = [];
-      all.forEach(function (p) { if (days.indexOf(p.days) < 0) days.push(p.days); });
-      days.sort(function (a, b) { return a - b; }).forEach(function (n) {
-        var label = el("label"), box = el("input");
-        box.type = "checkbox"; box.value = String(n); box.checked = true;
-        box.addEventListener("change", render);
-        label.appendChild(box);
-        label.appendChild(document.createTextNode(" " + n));
-        $("f-days").appendChild(label);
-      });
       render();
     })
     .catch(function () { $("msg").textContent = "Could not load the pairings."; });

@@ -14,7 +14,7 @@
   </div>
 </div>
 <div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span>
-  <span><a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
+  <span><button id="show-hidden" class="btn secondary" type="button" aria-pressed="false">Show hidden pairings</button> <a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
 <p id="msg" role="status" class="muted"></p>
 <h2 id="mt-title"></h2>
 <div id="mt-scroll" class="mt-scroll" hidden><div id="mt-inner" class="mt-inner"><div id="mt-head" class="mt-head"></div><div id="mt-body" class="mt-body"></div></div></div>

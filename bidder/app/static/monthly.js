@@ -4,7 +4,7 @@
   var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), offDays = new Set(), axis = null, openKey = null, openDay = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], showHidden = false, axis = null, openKey = null, openDay = null, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -25,6 +25,22 @@
 
   function touchesOff(t) {
     for (var i = t.start; i < t.start + t.span; i++) if (offDays.has(i)) return true;
+    return false;
+  }
+
+  /* "2027-01-13T07:50" -> minutes since the epoch (local clock, only differences matter) */
+  function stampMinutes(text) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(text || "");
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) / 60000 : null;
+  }
+
+  /* trips too close to a selected trip: less than minGap minutes between the end of one and the start of the other */
+  function tooClose(t) {
+    if (!minGap || selected.has(t.trip_key) || t.ws == null) return false;
+    for (var i = 0; i < selTrips.length; i++) {
+      var s = selTrips[i];
+      if (t.ws < s.we + minGap && s.ws < t.we + minGap) return true;
+    }
     return false;
   }
 
@@ -102,7 +118,10 @@
     body.replaceChildren();
     var placed = trips.filter(function (t) { return t.start != null && t.start - axis.first < axis.n; });
     var matching = placed.filter(tripFilter);
-    var visible = matching.filter(function (t) { return !touchesOff(t); });
+    selTrips = trips.filter(function (t) { return selected.has(t.trip_key) && t.ws != null; });
+    var offFree = matching.filter(function (t) { return !touchesOff(t); });
+    var afterGap = offFree.filter(function (t) { return !tooClose(t); });
+    var visible = afterGap.filter(function (t) { return showHidden || selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
     visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
     var laneEnd = [];
     visible.forEach(function (t) {
@@ -121,7 +140,8 @@
       body.appendChild(col);
     }
     visible.forEach(function (t) {
-      var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : ""), t.label);
+      var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : "") +
+        (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : ""), t.label);
       band.type = "button";
       band.title = t.trip_id + " · " + t.trip_start + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : "");
       band.style.left = (t.off * DAY_W + 1) + "px";
@@ -131,8 +151,13 @@
       band.addEventListener("click", function () { openDetail(t.trip_key, band); });
       body.appendChild(band);
     });
-    var hidden = matching.length - visible.length;
-    $("counts").textContent = visible.length + " of " + trips.length + " trips shown" + (hidden ? " (" + hidden + " hidden by OFF days)" : "");
+    var notes = [];
+    if (matching.length - offFree.length) notes.push((matching.length - offFree.length) + " hidden by OFF days");
+    if (offFree.length - afterGap.length) notes.push((offFree.length - afterGap.length) + " hidden by the minimum time between pairings");
+    if (afterGap.length - visible.length) notes.push((afterGap.length - visible.length) + " hidden pairings");
+    $("counts").textContent = visible.length + " of " + trips.length + " trips shown" + (notes.length ? " (" + notes.join(", ") + ")" : "");
+    $("show-hidden").setAttribute("aria-pressed", showHidden ? "true" : "false");
+    $("show-hidden").textContent = showHidden ? "Hide hidden pairings" : "Show hidden pairings";
     $("sel-count").textContent = selected.size;
     var skipped = trips.length - placed.length;
     if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
@@ -250,6 +275,9 @@
 
   function init(payload) {
     payload.selected.forEach(function (k) { selected.add(k); });
+    marks = payload.marks || {};
+    minGap = payload.min_gap || null;
+    if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
     (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
     if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " · " + payload.last_upload.uploaded_at + " UTC";
@@ -258,6 +286,8 @@
     document.querySelector(".detail-box").setAttribute("aria-modal", mode === "popup" ? "true" : "false");
     trips = payload.trips.map(function (t, i) {
       t.order = i; t.start = dayNumber(t.trip_start); t.span = Math.max(1, t.trip_days || 1);
+      t.ws = stampMinutes(t.win_start); t.we = stampMinutes(t.win_end);
+      if (t.ws == null || t.we == null) t.ws = t.we = null;
       return t;
     });
     var dows = [];
@@ -285,6 +315,7 @@
     });
   }
 
+  $("show-hidden").addEventListener("click", function () { showHidden = !showHidden; if (axis) render(); });
   $("day-toggle").addEventListener("click", toggleOff);
   $("day-close").addEventListener("click", closeDayDialog);
   $("day-dialog").addEventListener("click", function (event) { if (event.target === $("day-dialog")) closeDayDialog(); });

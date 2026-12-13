@@ -70,7 +70,7 @@ button.mt-day:hover { background:var(--flash); }
 .mt-col.we { background:var(--flash); }
 .mt-band { position:absolute; margin:0; padding:0 6px; font:inherit; font-size:12px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); background:var(--panel); border:1px solid var(--acc); border-radius:4px; cursor:pointer; z-index:1; }
 .mt-band:hover { background:var(--flash); }
-.mt-band.sel { background:var(--acc); color:var(--acc-ink); font-weight:600; }
+.mt-band.sel, .mt-band.hl.sel { background:var(--acc); color:var(--acc-ink); font-weight:600; }
 /* Trip details: popup or side panel (monthly.details in fields.yml) */
 .detail[hidden], .detail[data-mode][hidden] { display:none !important; }
 .detail[data-mode="popup"] { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; padding:16px; }
@@ -109,5 +109,14 @@ p.occurrence { margin:2px 0; font-weight:600; }
 .filters { flex-wrap:wrap; gap:8px 16px; align-items:center; }
 .filters fieldset.inline { display:flex; gap:10px; border:0; margin:0; padding:0; }
 .filters fieldset.inline legend { float:left; margin-right:8px; padding:0; }
-.pairing[data-pay] { border-left:6px solid var(--pay); }
-.pairing[data-pay] .p-stat:first-child strong { color:var(--pay); }
+.p-sep { grid-column:1 / -1; margin:14px 0 0; padding-bottom:4px; font-size:15px; border-bottom:1px solid var(--line); }
+.p-sep:first-child { margin-top:0; }
+.p-pays { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; }
+.p-pay strong { color:var(--c); }
+.pairing[data-mark="highlight"] { border-left:6px solid var(--hl, #ffd54a); }
+.pairing[data-mark="hide"] { opacity:.6; border-style:dashed; }
+input.hour { width:4.5em; }
+.mark-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.btn[aria-pressed="true"] { border-color:var(--acc); background:var(--acc); color:var(--acc-ink); }
+.mt-band.hl { background:var(--hl, #ffd54a); color:#1a1a1a; border-color:var(--hl, #ffd54a); font-weight:600; }
+.mt-band.hid { opacity:.5; border-style:dashed; }
