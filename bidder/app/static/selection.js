@@ -31,7 +31,7 @@
       sum.credit += t.trip_credit || 0; sum.block += t.trip_tafb || 0; sum.duty += t.trip_duty || 0;
       var tr = document.createElement("tr");
       cell(tr, t.trip_id); cell(tr, (t.trip_start || "") + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : ""));
-      cell(tr, t.trip_dow); cell(tr, t.trip_days, "num");
+      cell(tr, window.bidder.weekday(t.trip_start)); cell(tr, t.trip_days, "num");
       cell(tr, window.bidder.minutes(t.trip_credit), "num"); cell(tr, window.bidder.minutes(t.trip_tafb), "num");
       cell(tr, window.bidder.minutes(t.trip_duty), "num"); cell(tr, t.trip_destinations);
       cell(tr, t.trip_layover ? "yes" : ""); cell(tr, t.trip_usa ? "yes" : "");
@@ -67,7 +67,7 @@
     var head = ["Trip", "Start", "End", "Weekday", "Days", "Credit", "TAFB", "Duty", "Destinations", "Layover", "USA"];
     var lines = [head.map(csvCell).join(",")];
     trips.forEach(function (t) {
-      lines.push([t.trip_id, t.trip_start, t.trip_end, t.trip_dow, t.trip_days, window.bidder.minutes(t.trip_credit),
+      lines.push([t.trip_id, t.trip_start, t.trip_end, window.bidder.weekday(t.trip_start), t.trip_days, window.bidder.minutes(t.trip_credit),
         window.bidder.minutes(t.trip_tafb), window.bidder.minutes(t.trip_duty), t.trip_destinations,
         t.trip_layover ? "yes" : "", t.trip_usa ? "yes" : ""].map(csvCell).join(","));
     });

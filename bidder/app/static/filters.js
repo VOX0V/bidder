@@ -1,17 +1,18 @@
-/* Filters bar shared by the Pairings and Monthly pages: one set of values, saved in the personal database.
-   Each page applies the filters its data supports and ignores the others. */
+/* Filters bar of the Pairings and Monthly pages: one set of values, saved in the personal database.
+   Each page shows and applies its own filters; the saved values of the filters a page does not show are kept as they are. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   /* [name saved on the server, element id, kind, default] */
-  var FIELDS = [
+  var ALL_FIELDS = [
     ["min_credit", "f-credit", "value", ""], ["max_duty", "f-duty", "value", ""], ["destination", "f-dest", "value", ""],
     ["min_days", "f-min-days", "value", ""], ["max_days", "f-max-days", "value", ""], ["weekday", "f-dow", "value", ""],
     ["layover", "f-layover", "check", false], ["usa", "f-usa", "check", false],
     ["report_from", "f-report", "value", ""], ["deadheads", "f-dh", "value", "any"], ["hide_donuts", "f-donut", "check", false],
-    ["sort", "f-sort", "value", "pdf"]
+    ["sort", "f-sort", "value", "pdf"], ["hide_dh", "f-hide-dh", "check", false]
   ];
-  var listeners = [], fireTimer = null, saveTimer = null, loaded = false;
+  var FIELDS = ALL_FIELDS.filter(function (f) { return $(f[1]); });   /* the controls present on this page */
+  var saved = {}, listeners = [], fireTimer = null, saveTimer = null, loaded = false;
 
   function get(f) { var e = $(f[1]); return f[2] === "check" ? e.checked : e.value; }
   function set(f, v) {
@@ -19,7 +20,7 @@
     if (f[2] === "check") e.checked = v === true;
     else e.value = typeof v === "string" ? v : f[3];
   }
-  function read() { var o = {}; FIELDS.forEach(function (f) { o[f[0]] = get(f); }); return o; }
+  function read() { var o = Object.assign({}, saved); FIELDS.forEach(function (f) { o[f[0]] = get(f); }); return o; }
   function refreshBadge() { $("filters-active").hidden = !FIELDS.some(function (f) { return get(f) !== f[3]; }); }
 
   function changed() {
@@ -34,6 +35,7 @@
   window.bidderFilters = {
     /* sets the controls from the saved values (called by the page once its data is loaded) */
     apply: function (values) {
+      saved = values && typeof values === "object" ? Object.assign({}, values) : {};
       FIELDS.forEach(function (f) { set(f, values ? values[f[0]] : undefined); });
       loaded = true;
       refreshBadge();

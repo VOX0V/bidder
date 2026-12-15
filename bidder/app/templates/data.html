@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Data · bidder{% endblock %}
 {% block content %}
 <div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span>
-  <span><a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
+  <span><a class="btn secondary" href="{{ url_for('main.data_export') }}">Export xlsx</a> <a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
 <p id="msg" role="status" class="muted"></p>
 <div id="grid"></div>
 {% endblock %}

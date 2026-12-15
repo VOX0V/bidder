@@ -1,9 +1,9 @@
 """Pages and JSON routes for the shared bid data and the user's selection."""
 import re
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, Response, jsonify, render_template, request
 
-from . import bids, catalog, suggest, summary, userdata
+from . import bids, catalog, export, suggest, summary, userdata
 from .auth import login_required
 from .userdata import KEY_RE
 
@@ -49,6 +49,15 @@ def api_pairing():
 @login_required
 def data_page():
     return render_template("data.html")
+
+
+@main_bp.route("/data/export.xlsx")
+@login_required
+def data_export():
+    payload = bids.data_payload()
+    body = export.build_xlsx(payload["columns"], payload["rows"])
+    return Response(body, mimetype=export.XLSX_MIME, headers={
+        "Content-Disposition": 'attachment; filename="bidder-data.xlsx"', "Cache-Control": "no-store"})
 
 
 @main_bp.route("/api/monthly")

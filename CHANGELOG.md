@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15
+- Pairings: the cards are replaced by one bar per pairing. High and Hide buttons at the right of each bar (none pressed = Normal) set the same
+  marks as the popup, used by the Monthly view.
+- Pairings filters reduced to: max duty, report from, Hide DH (checkbox, replaces the deadheads select), Hide donuts, sort and reset. Monthly keeps
+  its own filters. The saved values of the filters a page does not show are kept (the filters are still saved per user in `user_filters`;
+  the new Hide DH value is saved as `hide_dh`).
+- Database (`schema.yml`, import, Data tab): removed Weekday (`trip_dow`), Route (`trip_route`), Leg weekday (`leg_dow`), Aircraft (`leg_aircraft`),
+  Pre-duty (`duty_pre`), Post-duty (`duty_post`) and Day X/Y (`day_label`). Deadhead is now "DH", shown as 0 or 1. The weekday of a trip is
+  computed from its start date where it is still shown (Monthly weekday filter, Selection tab and its CSV). The Pairings popup and the pairing
+  data are unchanged (route, pre-duty, post-duty and aircraft are still shown there).
+- Data tab: new "Export xlsx" button (`/data/export.xlsx`, login required): every row, same columns, labels and order as the tab; durations are
+  Excel times (`[h]:mm`); text is always written as text. New dependency: openpyxl 3.1.5 (and its dependency et-xmlfile 2.0.0).
+- Before importing: rebuild the image (new dependency), delete `bid.db`, import the PDF again. If `fields.yml` lists a removed field, or
+  `monthly.band` uses `trip_dow` or `trip_route`, restore the default (or remove them); a custom label for Deadhead is replaced by the new one
+  only in a fresh default file.
+
 ## 0.14
 - Dark theme: neutral dark gray palette and a standard blue accent (the light theme is unchanged).
 - Target bar: new duty hours and TAFB hours of the month. Duty is taken per duty day; TAFB is known for the whole pairing, so a pairing

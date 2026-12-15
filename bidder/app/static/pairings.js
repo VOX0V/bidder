@@ -65,18 +65,14 @@
     return isNaN(n) ? null : n;
   }
 
-  /* the filters of the shared bar that the pairings data supports; the others are ignored on this page */
+  /* the filters of the Pairings bar */
   function passes(p) {
     var from = $("f-report").value;
     if (from !== "" && p.report && toMinutes(p.report) < Number(from) * 60) return false;
-    var dh = $("f-dh").value;
-    if ((dh === "without" && p.dh) || (dh === "only" && !p.dh)) return false;
+    if ($("f-hide-dh").checked && p.dh) return false;
     if ($("f-donut").checked && p.donut) return false;
-    var minCredit = numOf("f-credit"), maxDuty = numOf("f-duty"), minDays = numOf("f-min-days"), maxDays = numOf("f-max-days");
-    if (minCredit != null && (p.credit == null || p.credit < minCredit * 60)) return false;
+    var maxDuty = numOf("f-duty");
     if (maxDuty != null && (p.duty == null || p.duty > maxDuty * 60)) return false;
-    if (minDays != null && p.days < minDays) return false;
-    if (maxDays != null && p.days > maxDays) return false;
     return true;
   }
 
@@ -97,19 +93,20 @@
     return Math.round(120 * Math.max(0, Math.min(1, (value - red) / (green - red))));
   }
 
-  function card(p, pr, ranges) {
-    var b = el("button", "pairing");
-    b.type = "button";
-    if (marks[p.id]) b.setAttribute("data-mark", marks[p.id]);
+  /* one bar per pairing: click opens the details; High / Hide at the right (none pressed = Normal) */
+  function bar(p, pr, ranges) {
+    var row = el("div", "pbar");
+    if (marks[p.id]) row.setAttribute("data-mark", marks[p.id]);
+    var main = el("button", "pbar-main");
+    main.type = "button";
     var head = el("div", "p-head");
     head.appendChild(el("strong", null, p.id));
     head.appendChild(el("span", "muted", p.days + "-day"));
     if (p.donut) head.appendChild(el("span", "badge", "donut"));
     if (p.dh) head.appendChild(el("span", "badge", "DH"));
-    if (marks[p.id]) head.appendChild(el("span", "badge", marks[p.id] === "hide" ? "hidden" : "highlighted"));
-    b.appendChild(head);
-    b.appendChild(el("div", "p-dates", dateList(p.dates)));
-    if (p.route) b.appendChild(el("div", "muted p-route", p.route));
+    main.appendChild(head);
+    main.appendChild(el("div", "p-dates", dateList(p.dates)));
+    if (p.route) main.appendChild(el("div", "muted p-route", p.route));
     var pays = el("div", "p-pays");
     PAY_VALUES.forEach(function (v) {
       var value = metric(pr, v[0]);
@@ -120,16 +117,34 @@
       box.appendChild(el("strong", null, cash(value, v[2])));
       pays.appendChild(box);
     });
-    if (pays.childNodes.length) b.appendChild(pays);
+    if (pays.childNodes.length) main.appendChild(pays);
     var stats = el("div", "p-stats");
     stat(stats, "Duty", dur(p.duty));
     stat(stats, "Credit", dur(p.credit));
     stat(stats, "TAFB", dur(p.tafb));
     stat(stats, "US", num2(p.meals_us));
     stat(stats, "CAD", num2(p.meals_cad));
-    b.appendChild(stats);
-    b.addEventListener("click", function () { openDetail(p.id, b); });
-    return b;
+    main.appendChild(stats);
+    main.addEventListener("click", function () { openDetail(p.id, main); });
+    row.appendChild(main);
+    var tools = el("div", "pbar-marks");
+    [["highlight", "High"], ["hide", "Hide"]].forEach(function (m) {
+      var b = el("button", "btn secondary", m[1]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", marks[p.id] === m[0] ? "true" : "false");
+      b.addEventListener("click", function () { toggleMark(p.id, m[0]); });
+      tools.appendChild(b);
+    });
+    row.appendChild(tools);
+    return row;
+  }
+
+  function toggleMark(id, mark) {
+    var want = marks[id] === mark ? "none" : mark;
+    window.bidder.setMark(id, want).then(function () {
+      if (want === "none") delete marks[id]; else marks[id] = want;
+      updateMarks(); render();
+    }).catch(function () { $("msg").textContent = "Could not save the mark."; });
   }
 
   function groupLabel(n) { return groupLabels[n] || (n + (n === 1 ? " day" : " days") + " pairing"); }
@@ -154,7 +169,7 @@
         });
       }
       list.appendChild(el("h3", "p-sep", groupLabel(n)));
-      group.forEach(function (i) { list.appendChild(card(i.p, i.pr, ranges)); });
+      group.forEach(function (i) { list.appendChild(bar(i.p, i.pr, ranges)); });
     });
     $("counts").textContent = items.length + " of " + all.length + " pairings";
     $("pay-hint").hidden = pay.hourly_rate != null && pay.tax_percent != null;

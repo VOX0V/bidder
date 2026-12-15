@@ -69,7 +69,7 @@
     var dest = $("f-dest").value.trim().toUpperCase();
     if (dest && (d.trip_airports || "").split(" ").indexOf(dest) < 0) return false;
     var dow = $("f-dow").value;
-    if (dow && d.trip_dow !== dow) return false;
+    if (dow && window.bidder.weekday(d.trip_start) !== dow) return false;
     if ($("f-layover").checked && !d.trip_layover) return false;
     if ($("f-usa").checked && !d.trip_usa) return false;
     return true;

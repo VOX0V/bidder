@@ -10,17 +10,19 @@ table and as a data table (one row per leg), with trip filters and a per-user tr
   in the fields YAML. Click a day in the header to mark it OFF (or ON again): the day is saved per user, shown in red, and every
   trip that touches an OFF day is hidden. A band is placed at the trip start date and covers as many days as the trip has.
 - **Data tab**: one row per leg; every row carries its trip, day and duty-period data. No filters. Click the star to add a trip
-  to your selection.
+  to your selection. "Export xlsx" downloads every row with the same columns, labels and order (durations as Excel times, `[h]:mm`).
 - **Selection tab**: your saved trips with total credit, block and duty, and a CSV export. Selections are stored per user
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
-- **Pairings**: one card per pairing (days, operating dates, route, duty, credit, TAFB, per diems, deadhead badge); click for the
-  details day by day (legs, duty, hotel, layover). Popup or panel and the deadhead prefixes are set in the `pairings` section of the fields YAML.
-- **Filters bar**: shared by Pairings and Monthly and saved per user; each page applies the filters its data supports.
+- **Pairings**: one bar per pairing (days, operating dates, route, duty, credit, TAFB, per diems, deadhead badge); click a bar for the
+  details day by day (legs, duty, hotel, layover). The High and Hide buttons at the right of each bar mark the pairing in the Monthly view
+  (none pressed = Normal). Popup or panel and the deadhead prefixes are set in the `pairings` section of the fields YAML.
+- **Filters bar**: saved per user. Pairings: max duty, report from, Hide DH, Hide donuts, sort and reset. Monthly: its own filters (credit, duty,
+  destination, days, weekday, layover, USA). Changing the filters of one page keeps the saved values of the other.
 - **Monthly target**: choose your position (CA or FO) in My account. The Target bar then shows Target (blocking average of the PDF +/- 2.5 h),
   Actual (credit of the selected pairings), Missing, and the duty hours and TAFB hours of the month (a pairing crossing a month limit counts
   its TAFB in proportion to its days inside the month). The Suggest button is removed from the page for now; the engine (`/api/suggest`, rules in
   `appdata/suggest.yml`) is kept.
-- **Pay**: hourly rate per credit hour, tax rate and USD to CAD rate are set in My account. Each Pairings card then shows the average pay per
+- **Pay**: hourly rate per credit hour, tax rate and USD to CAD rate are set in My account. Each Pairings bar then shows the average pay per
   credit hour, duty hour, day and TAFB hour (net credit pay + per diems), each colored from red to green on its own scale, with filters (report hour,
   deadheads, donuts), a sort by any of the four values, and one separator per number of days. In the popup, a pairing can be highlighted or hidden
   in the Monthly view. My account also sets the minimum time between pairings used by Monthly when a pairing is selected.

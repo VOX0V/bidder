@@ -90,9 +90,7 @@ h4 { margin:14px 0 6px; font-size:13px; }
 .detail[data-mode="popup"] .day-box { width:min(360px, 100%); }
 
 /* Pairings tab */
-.pairings { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
-.pairing { text-align:left; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:10px 12px; cursor:pointer; font:inherit; }
-.pairing:hover, .pairing:focus-visible { border-color:var(--acc); }
+.pairings { display:flex; flex-direction:column; gap:8px; }
 .p-head { display:flex; gap:8px; align-items:baseline; }
 .p-head strong { font-size:16px; }
 .p-dates { margin:4px 0; }
@@ -112,8 +110,6 @@ p.occurrence { margin:2px 0; font-weight:600; }
 .p-sep:first-child { margin-top:0; }
 .p-pays { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; }
 .p-pay strong { color:var(--c); }
-.pairing[data-mark="highlight"] { border-left:6px solid var(--hl, #ffd54a); background:color-mix(in srgb, var(--hl, #ffd54a) 18%, var(--panel)); }
-.pairing[data-mark="hide"] { opacity:.35; border-style:dashed; }
 input.hour { width:4.5em; }
 .mark-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .btn[aria-pressed="true"] { border-color:var(--acc); background:var(--acc); color:var(--acc-ink); }
@@ -131,3 +127,12 @@ input.hour { width:4.5em; }
 .mt-month { position:absolute; top:0; bottom:0; width:2px; background:#d32f2f; z-index:2; pointer-events:none; }
 .monthbar { margin:0; padding:6px 16px; font-size:16px; background:var(--panel); border-bottom:1px solid var(--line); }
 .monthbar:empty { display:none; }
+.pbar { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+.pbar:hover, .pbar:focus-within { border-color:var(--acc); }
+.pbar-main { flex:1 1 320px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:4px 22px; text-align:left; background:none; color:var(--ink); border:0; padding:8px 12px; cursor:pointer; font:inherit; }
+.pbar-main .p-dates { margin:0; }
+.pbar-main .p-route { flex:1 1 200px; }
+.pbar-main .p-pays, .pbar-main .p-stats { margin-top:0; }
+.pbar-marks { display:flex; gap:6px; padding:0 12px 8px; flex-shrink:0; }
+.pbar[data-mark="highlight"] { border-left:6px solid var(--hl, #ffd54a); background:color-mix(in srgb, var(--hl, #ffd54a) 18%, var(--panel)); }
+.pbar[data-mark="hide"] { opacity:.35; border-style:dashed; }

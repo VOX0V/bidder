@@ -12,7 +12,6 @@ from pathlib import Path
 import pdfplumber
 
 MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]                          # Monday = 0
 WEEKDAY_CODES = {"Mo": 0, "Tu": 1, "We": 2, "Th": 3, "Fr": 4, "Sa": 5, "Su": 6}      # as written in the PDF
 
 T = r"\((\d+)\)(\d\d:\d\d)"          # e.g. (12)07:55 -> UTC hour + local time
@@ -248,8 +247,8 @@ def build_rows(trips, prefixes):
             end = d0 + dt.timedelta(days=n_days - 1)
             common = dict(
                 trip_key=f"{t['id']}|{d0.isoformat()}", trip_id=t["id"], trip_start=d0.isoformat(), trip_end=end.isoformat(),
-                trip_dow=WEEKDAYS[d0.weekday()], trip_days=n_days,
-                trip_legs=len(legs), trip_route=route, trip_destinations=" ".join(dests), trip_airports=" ".join(airports),
+                trip_days=n_days,
+                trip_legs=len(legs), trip_destinations=" ".join(dests), trip_airports=" ".join(airports),
                 trip_layover=layover, trip_usa=0, trip_tafb=tafb, trip_duty=duty_total, trip_credit=credit_total,
                 trip_fat=fat_total, trip_meals_us=meals_us, trip_meals_cad=meals_cad)
             if not legs:
@@ -258,8 +257,8 @@ def build_rows(trips, prefixes):
             seq = 0
             for duty in t["duties"]:
                 duty_fields = dict(
-                    duty_report=duty["report"] or None, duty_end=duty.get("end"), duty_pre=duty["pre"],
-                    duty_block=duty.get("block"), duty_post=duty.get("post"), duty_time=duty.get("time"),
+                    duty_report=duty["report"] or None, duty_end=duty.get("end"),
+                    duty_block=duty.get("block"), duty_time=duty.get("time"),
                     duty_credit=duty.get("credit"), duty_credit_type=duty.get("credit_type"), duty_fat=duty.get("fat"),
                     duty_hotel=duty.get("hotel"), duty_layover=duty.get("layover"), duty_rest=duty.get("rest"))
                 for lg in duty["legs"]:
@@ -268,11 +267,10 @@ def build_rows(trips, prefixes):
                     if lg["pdf_day"] and WEEKDAY_CODES[lg["pdf_day"]] != dv.weekday():
                         weekday_gaps += 1
                     rows.append({**common, **duty_fields, **dict(
-                        day_number=lg["day"], day_label=f"{lg['day']}/{n_days}", leg_seq=seq, leg_date=dv.isoformat(),
-                        leg_dow=WEEKDAYS[dv.weekday()], leg_flight=lg["flight"], leg_deadhead=1 if lg["dh"] else 0,
+                        day_number=lg["day"], leg_seq=seq, leg_date=dv.isoformat(),
+                        leg_flight=lg["flight"], leg_deadhead=1 if lg["dh"] else 0,
                         leg_from=lg["dep"], leg_to=lg["arr"], leg_dep=lg["dep_time"], leg_arr=lg["arr_time"],
-                        leg_block=lg["block"], leg_ground=lg["ground"], leg_credit=lg["credit"],
-                        leg_aircraft=lg["aircraft"])})
+                        leg_block=lg["block"], leg_ground=lg["ground"], leg_credit=lg["credit"])})
     notes = []
     for count, text in ((no_totals, "trip(s) without totals"), (no_date, "trip(s) without a readable date in the grid"),
                         (bad_totals, "trip(s) whose duty total differs from the PDF"),

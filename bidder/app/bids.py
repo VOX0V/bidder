@@ -20,9 +20,9 @@ TARGETS = schema.table("bid_targets")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 # Columns every screen relies on (filters, selection panel, monthly table): stored at every import.
-SUMMARY_KEYS = ["trip_key", "trip_id", "trip_start", "trip_end", "trip_dow", "trip_days", "trip_credit", "trip_tafb",
+SUMMARY_KEYS = ["trip_key", "trip_id", "trip_start", "trip_end", "trip_days", "trip_credit", "trip_tafb",
                 "trip_duty", "trip_destinations", "trip_layover", "trip_usa"]
-MONTHLY_KEYS = ["trip_key", "trip_id", "trip_start", "trip_end", "trip_dow", "trip_days", "trip_credit", "trip_duty",
+MONTHLY_KEYS = ["trip_key", "trip_id", "trip_start", "trip_end", "trip_days", "trip_credit", "trip_duty",
                 "trip_airports", "trip_layover", "trip_usa"]
 TRIP_FIELDS = [c.key for c in ROWS.columns if c.label and c.key.startswith("trip_")]
 LEG_FIELDS = ["day_number", "leg_date", "leg_flight", "leg_deadhead", "leg_from", "leg_to", "leg_dep", "leg_arr",
@@ -143,7 +143,7 @@ def blocking_averages():
 
 def data_payload():
     cfg, error = catalog.load_config()
-    keys = list(dict.fromkeys(["id", "trip_key", "trip_credit", "trip_duty", "trip_days", "trip_dow", "trip_layover",
+    keys = list(dict.fromkeys(["id", "trip_key", "trip_credit", "trip_duty", "trip_days", "trip_layover",
                                "trip_usa", "trip_airports"] + [f["field"] for f in cfg]))
     conn = bid_connect()
     try:

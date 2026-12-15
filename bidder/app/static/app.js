@@ -26,6 +26,12 @@
     minutes: function (value) {
       if (value == null) return "";
       return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+    },
+    /* "2027-01-04" -> "Mon" (calendar weekday of an ISO date; "" if the text is not a date) */
+    weekday: function (iso) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+      if (!m) return "";
+      return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()];
     }
   };
 })();
