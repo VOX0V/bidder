@@ -83,16 +83,14 @@ def parse_trips(lines, year):
             continue
         m = TRIP_RE.match(ln)
         if m:
-            trip = {"id": m.group(1), "crew": m.group(2), "dow": m.group(4),
+            trip = {"id": m.group(1), "dow": m.group(4),
                     "start": month_day_to_date(m.group(5), year), "end": month_day_to_date(m.group(6), year),
-                    "exceptions": m.group(7).strip().rstrip("."), "duties": [], "tot": None, "meals": None,
-                    "grid": set(), "raw": [ln]}
+                    "duties": [], "tot": None, "meals": None, "grid": set()}
             trips.append(trip)
             duty = None
             continue
         if trip is None:
             continue
-        trip["raw"].append(ln)
         for t, x in L["words"]:          # calendar grid on the left: every numbered cell is an operating date
             g = re.fullmatch(r"[A-Z]?(\d\d)", t)
             if g and x < 92:
@@ -135,12 +133,10 @@ def parse_trips(lines, year):
                 else:
                     credit = minutes(t)          # CREDIT column (credit of the leg)
             ac = re.search(r"\b([A-Z]{3})\b", rest)
-            comp = re.search(r"\[([\d,]+)\]", rest)
             duty["legs"].append({"pdf_day": m.group(1), "day": int(m.group(2)), "flight": m.group(3),
                                  "dep": m.group(4), "arr": m.group(5), "dep_time": m.group(7), "arr_time": m.group(9),
                                  "block": minutes(m.group(10)), "ground": ground, "credit": credit,
-                                 "aircraft": ac.group(1) if ac else None, "crew": comp.group(1) if comp else None,
-                                 "raw": ln})
+                                 "aircraft": ac.group(1) if ac else None})
     return trips
 
 
@@ -245,20 +241,17 @@ def build_rows(trips, prefixes):
                  hotel=duty.get("hotel"), layover=duty.get("layover"), rest=duty.get("rest"),
                  legs=[dict(flight=lg["flight"], dh=lg["dh"], dep=lg["dep"], arr=lg["arr"], dep_time=lg["dep_time"],
                             arr_time=lg["arr_time"], block=lg["block"], ground=lg["ground"], credit=lg["credit"],
-                            aircraft=lg["aircraft"], crew=lg["crew"], day=lg["day"]) for lg in duty["legs"]])
+                            aircraft=lg["aircraft"], day=lg["day"]) for lg in duty["legs"]])
             for duty in t["duties"]])
         pairings.append((summary, detail))
-        raw = "\n".join(t["raw"])
         for d0 in dates:
             end = d0 + dt.timedelta(days=n_days - 1)
             common = dict(
                 trip_key=f"{t['id']}|{d0.isoformat()}", trip_id=t["id"], trip_start=d0.isoformat(), trip_end=end.isoformat(),
-                trip_dow=WEEKDAYS[d0.weekday()], trip_pattern=t["dow"], trip_crew=t["crew"],
-                trip_effective=f"{t['start'].isoformat()} \u2192 {t['end'].isoformat()}", trip_days=n_days,
+                trip_dow=WEEKDAYS[d0.weekday()], trip_days=n_days,
                 trip_legs=len(legs), trip_route=route, trip_destinations=" ".join(dests), trip_airports=" ".join(airports),
                 trip_layover=layover, trip_usa=0, trip_tafb=tafb, trip_duty=duty_total, trip_credit=credit_total,
-                trip_fat=fat_total, trip_meals_us=meals_us, trip_meals_cad=meals_cad,
-                trip_exceptions=t["exceptions"] or None, trip_text=raw)
+                trip_fat=fat_total, trip_meals_us=meals_us, trip_meals_cad=meals_cad)
             if not legs:
                 rows.append(common)
                 continue
@@ -279,7 +272,7 @@ def build_rows(trips, prefixes):
                         leg_dow=WEEKDAYS[dv.weekday()], leg_flight=lg["flight"], leg_deadhead=1 if lg["dh"] else 0,
                         leg_from=lg["dep"], leg_to=lg["arr"], leg_dep=lg["dep_time"], leg_arr=lg["arr_time"],
                         leg_block=lg["block"], leg_ground=lg["ground"], leg_credit=lg["credit"],
-                        leg_aircraft=lg["aircraft"], leg_crew=lg["crew"], leg_text=lg["raw"])})
+                        leg_aircraft=lg["aircraft"])})
     notes = []
     for count, text in ((no_totals, "trip(s) without totals"), (no_date, "trip(s) without a readable date in the grid"),
                         (bad_totals, "trip(s) whose duty total differs from the PDF"),

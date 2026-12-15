@@ -18,14 +18,13 @@ PAIRINGS = schema.table("pairings")
 UPLOADS = schema.table("uploads")
 TARGETS = schema.table("bid_targets")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
-_CTRL_KEEP_NL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 
 # Columns every screen relies on (filters, selection panel, monthly table): stored at every import.
 SUMMARY_KEYS = ["trip_key", "trip_id", "trip_start", "trip_end", "trip_dow", "trip_days", "trip_credit", "trip_tafb",
                 "trip_duty", "trip_destinations", "trip_layover", "trip_usa"]
 MONTHLY_KEYS = ["trip_key", "trip_id", "trip_start", "trip_end", "trip_dow", "trip_days", "trip_credit", "trip_duty",
                 "trip_airports", "trip_layover", "trip_usa"]
-TRIP_FIELDS = [c.key for c in ROWS.columns if c.label and c.key.startswith("trip_") and c.key != "trip_text"]
+TRIP_FIELDS = [c.key for c in ROWS.columns if c.label and c.key.startswith("trip_")]
 LEG_FIELDS = ["day_number", "leg_date", "leg_flight", "leg_deadhead", "leg_from", "leg_to", "leg_dep", "leg_arr",
               "leg_block", "leg_ground", "leg_credit"]
 
@@ -225,10 +224,10 @@ def monthly_payload():
 
 
 def trip_detail(trip_key):
-    """Summary, legs and original text of one trip, for the popup of the monthly table. None if unknown."""
+    """Summary and legs of one trip, for the popup of the monthly table. None if unknown."""
     cfg, _error = catalog.load_config()
     labels = {f["field"]: f["label"] for f in cfg}
-    keys = list(dict.fromkeys(["trip_id", "trip_start"] + TRIP_FIELDS + LEG_FIELDS + ["trip_text"]))
+    keys = list(dict.fromkeys(["trip_id", "trip_start"] + TRIP_FIELDS + LEG_FIELDS))
     conn = bid_connect()
     try:
         rows = conn.execute(f"SELECT {ROWS.select(keys)} FROM {ROWS.name} WHERE {ROWS.n('trip_key')}=? "
@@ -248,8 +247,7 @@ def trip_detail(trip_key):
     return {"title": " \u00b7 ".join(x for x in (first["trip_id"], first["trip_start"]) if x),
             "summary": summary,
             "columns": [labels.get(LEG_FIELDS[i], catalog.KNOWN[LEG_FIELDS[i]][0]) for i in used],
-            "legs": [[row[i] for i in used] for row in legs],
-            "text": _CTRL_KEEP_NL.sub(" ", first["trip_text"] or "")}
+            "legs": [[row[i] for i in used] for row in legs]}
 
 
 def pairings_payload():

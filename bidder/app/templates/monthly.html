@@ -1,10 +1,7 @@
 {% extends "base.html" %}{% block title %}Monthly · bidder{% endblock %}
+{% block under_filters %}<h2 id="mt-title" class="monthbar"></h2>{% endblock %}
 {% block content %}
-<div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span>
-  <span><button id="suggest" class="btn secondary" type="button">Suggest</button> <button id="show-hidden" class="btn secondary" type="button" aria-pressed="false">Show hidden pairings</button> <a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
-<div id="sug-bar" class="bar card" hidden><span id="sug-text"></span><span><button id="sug-accept" class="btn" type="button">Accept</button> <button id="sug-cancel" class="btn secondary" type="button">Cancel</button></span></div>
 <p id="msg" role="status" class="muted"></p>
-<h2 id="mt-title"></h2>
 <div id="mt-scroll" class="mt-scroll" hidden><div id="mt-inner" class="mt-inner"><div id="mt-head" class="mt-head"></div><div id="mt-body" class="mt-body"></div></div></div>
 <div id="detail" class="detail" data-mode="popup" hidden>
   <div class="detail-box" role="dialog" aria-modal="true" aria-labelledby="detail-title">
@@ -17,8 +14,6 @@
       <button class="btn secondary" type="button" data-mark="hide">Hide</button></p>
     <dl id="detail-summary" class="summary"></dl>
     <div class="table-wrap"><table class="data"><thead id="detail-legs-head"></thead><tbody id="detail-legs"></tbody></table></div>
-    <h4>Original trip text</h4>
-    <pre id="detail-text" class="rawtext"></pre>
   </div>
 </div>
 <div id="day-dialog" class="detail" data-mode="popup" hidden>

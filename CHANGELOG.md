@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14
+- Dark theme: neutral dark gray palette and a standard blue accent (the light theme is unchanged).
+- Target bar: new duty hours and TAFB hours of the month. Duty is taken per duty day; TAFB is known for the whole pairing, so a pairing
+  crossing a red line counts its TAFB in proportion to its days inside the month (like the per diems).
+- Monthly: the bar under the Target bar (trip count, source, Suggest, Show hidden pairings, Selected trips, Accept / Cancel) is removed.
+  The suggestion engine is kept on the server (`/api/suggest`, `appdata/suggest.yml`); only the page controls are gone. Hidden pairings
+  can no longer be shown on Monthly (use Normal in the pairing popup or the Pairings page). The calendar title (e.g. January 2027 - February 2027)
+  now sits right under the Filters bar.
+- Import: the operating days pattern, crew, effective period, exceptions, original trip text, leg crew and leg text are no longer imported
+  (columns `trip_pattern`, `trip_crew`, `trip_effective`, `trip_exceptions`, `trip_text`, `leg_crew`, `leg_text` removed from `schema.yml`).
+  The Monthly pairing popup no longer shows them. Before importing: delete `bid.db` and import the PDF again. If `fields.yml` lists one of
+  these fields, restore its default.
+
 ## 0.13
 - The Target bar now sits under the Filters bar and is shown on Pairings and Monthly. It shows Target / Actual / Missing (Excess),
   worked days and off days, the estimated net pay of the month (credit pay after tax + per diems, from My account), and the average

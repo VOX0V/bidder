@@ -1,6 +1,6 @@
 :root { --bg:#f2f3ef; --panel:#fff; --ink:#1b2428; --muted:#5b6870; --line:#d4d8d2; --acc:#0d6e6e; --acc-ink:#fff; --danger:#b3261e; --flash:#e4f0ee; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#11171a; --panel:#182126; --ink:#e3e8ea; --muted:#93a1a8; --line:#2a363c; --acc:#4cc3bd; --acc-ink:#06201f; --danger:#ff8f85; --flash:#1d3331; }
+  :root { --bg:#1e1e1e; --panel:#2a2a2a; --ink:#e6e6e6; --muted:#9a9a9a; --line:#3a3a3a; --acc:#4d9fff; --acc-ink:#0b1b2e; --danger:#ff8f85; --flash:#2f2f2f; }
 }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
@@ -84,7 +84,6 @@ button.mt-day:hover { background:var(--flash); }
 .summary dt { font-size:12px; color:var(--muted); }
 .summary dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
 h4 { margin:14px 0 6px; font-size:13px; }
-pre.rawtext { margin:0; padding:10px; overflow:auto; max-height:260px; background:var(--bg); border:1px solid var(--line); border-radius:6px; font:12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .mt-day.off, .mt-day.off strong { color:var(--danger); }
 .mt-day.off::after { content:"OFF"; display:block; font-size:9px; font-weight:700; color:var(--danger); }
 .mt-col.off { background:color-mix(in srgb, var(--danger) 16%, transparent); }
@@ -130,3 +129,5 @@ input.hour { width:4.5em; }
 .filterbar input:not([type]), .filterbar input[type="text"] { width:5em; }
 .targetbar { display:flex; flex-wrap:wrap; gap:6px 22px; align-items:center; padding:6px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
 .mt-month { position:absolute; top:0; bottom:0; width:2px; background:#d32f2f; z-index:2; pointer-events:none; }
+.monthbar { margin:0; padding:6px 16px; font-size:16px; background:var(--panel); border-bottom:1px solid var(--line); }
+.monthbar:empty { display:none; }

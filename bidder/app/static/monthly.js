@@ -4,7 +4,7 @@
   var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], monthFirst = null, monthLast = null, preview = new Set(), showHidden = false, axis = null, openKey = null, openDay = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], monthFirst = null, monthLast = null, preview = new Set(), axis = null, openKey = null, openDay = null, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -120,7 +120,7 @@
     var matching = placed.filter(tripFilter);
     selTrips = trips.filter(function (t) { return selected.has(t.trip_key) && t.ws != null; });
     var offFree = matching.filter(function (t) { return !touchesOff(t); });
-    var visible = offFree.filter(function (t) { return showHidden || selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
+    var visible = offFree.filter(function (t) { return selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
     visible.forEach(function (t) { t.ghost = !preview.has(t.trip_key) && tooClose(t); });
     visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
     var laneEnd = [];
@@ -159,55 +159,14 @@
       else band.addEventListener("click", function () { openDetail(t.trip_key, band); });
       body.appendChild(band);
     });
-    var notes = [];
-    if (matching.length - offFree.length) notes.push((matching.length - offFree.length) + " hidden by OFF days");
-    var ghosts = visible.filter(function (t) { return t.ghost; }).length;
-    if (ghosts) notes.push(ghosts + " greyed out by the minimum time between pairings");
-    if (offFree.length - visible.length) notes.push((offFree.length - visible.length) + " hidden pairings");
-    $("counts").textContent = visible.length + " of " + trips.length + " trips shown" + (notes.length ? " (" + notes.join(", ") + ")" : "");
-    $("show-hidden").setAttribute("aria-pressed", showHidden ? "true" : "false");
-    $("show-hidden").textContent = showHidden ? "Hide hidden pairings" : "Show hidden pairings";
-    $("sel-count").textContent = selected.size;
     var skipped = trips.length - placed.length;
     if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
   }
 
-  function hours(minutes) { return window.bidder.minutes(minutes); }
-
-  /* ---- suggestion: computed by the server (rules in suggest.yml), shown as a preview to accept or cancel ---- */
+  /* ---- suggestion preview: the Suggest button is removed from the page for now; the server side (/api/suggest, suggest.yml) is kept ---- */
 
   function clearPreview() {
     preview = new Set();
-    $("sug-bar").hidden = true;
-  }
-
-  function suggest() {
-    $("msg").textContent = "";
-    fetch("/api/suggest", { credentials: "same-origin" })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-      .then(function (x) {
-        if (!x.ok) throw new Error(x.d.error || "");
-        var d = x.d;
-        if (d.rules_error) $("msg").textContent = d.rules_error + " Defaults used.";
-        if (!d.add.length) { clearPreview(); render(); $("msg").textContent = (d.message + " " + $("msg").textContent).trim(); return; }
-        preview = new Set(d.add);
-        var added = trips.reduce(function (sum, t) { return sum + (preview.has(t.trip_key) ? (t.trip_credit || 0) : 0); }, 0);
-        $("sug-text").textContent = "Suggestion: " + d.add.length + " pairing(s), +" + hours(added) + ". Total " + hours(d.total) +
-          " (target " + hours(d.low) + " \u2013 " + hours(d.high) + ")" + (d.in_range ? "." : ": the target is not reached.");
-        $("sug-bar").hidden = false;
-        render();
-      })
-      .catch(function (e) { $("msg").textContent = e.message || "Could not compute a suggestion."; });
-  }
-
-  function acceptSuggestion() {
-    var keys = Array.from(preview);
-    window.bidder.send("/api/selection/bulk", { trip_keys: keys }).then(function (r) {
-      if (!r.ok) throw new Error("save failed");
-      keys.forEach(function (k) { selected.add(k); });
-      clearPreview(); render();
-      document.dispatchEvent(new Event("bidder:selection"));
-    }).catch(function () { $("msg").textContent = "Could not save the suggestion."; });
   }
 
   /* ---- selection ---- */
@@ -256,7 +215,6 @@
         body.appendChild(tr);
       });
     }
-    $("detail-text").textContent = d.text;
   }
 
   function tripId(key) {
@@ -289,7 +247,6 @@
     $("detail-title").textContent = "";
     $("detail-msg").textContent = "Loading…";
     ["detail-summary", "detail-legs-head", "detail-legs"].forEach(function (id) { $(id).replaceChildren(); });
-    $("detail-text").textContent = "";
     updateStar();
     $("detail-close").focus();
     fetch("/api/trip?key=" + encodeURIComponent(key), { credentials: "same-origin" })
@@ -353,7 +310,6 @@
     if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
     (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
-    if (payload.last_upload) $("source").textContent = payload.last_upload.filename + " · " + payload.last_upload.uploaded_at + " UTC";
     var mode = payload.details === "panel" ? "panel" : "popup";
     $("detail").setAttribute("data-mode", mode);
     document.querySelector(".detail-box").setAttribute("aria-modal", mode === "popup" ? "true" : "false");
@@ -363,10 +319,8 @@
       if (t.ws == null || t.we == null) t.ws = t.we = null;
       return t;
     });
-    $("sel-count").textContent = selected.size;
     axis = buildAxis();
     if (!axis) {
-      $("counts").textContent = "0 trips shown";
       if (!trips.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
       else $("msg").textContent = "No trip has a valid start date.";
       return;
@@ -377,10 +331,6 @@
     window.bidderFilters.onChange(render);
   }
 
-  $("suggest").addEventListener("click", suggest);
-  $("sug-accept").addEventListener("click", acceptSuggestion);
-  $("sug-cancel").addEventListener("click", function () { clearPreview(); render(); });
-  $("show-hidden").addEventListener("click", function () { showHidden = !showHidden; if (axis) render(); });
   $("day-toggle").addEventListener("click", toggleOff);
   $("day-close").addEventListener("click", closeDayDialog);
   $("day-dialog").addEventListener("click", function (event) { if (event.target === $("day-dialog")) closeDayDialog(); });

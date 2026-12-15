@@ -27,7 +27,10 @@
     {% endif %}
   </nav>
 </header>
-{% if g.user and request.endpoint in ('main.home', 'main.pairings_page') %}{% include '_filters.html' %}{% include '_target.html' %}{% endif %}
+{% set shared_bars = g.user and request.endpoint in ('main.home', 'main.pairings_page') %}
+{% if shared_bars %}{% include '_filters.html' %}{% endif %}
+{% block under_filters %}{% endblock %}
+{% if shared_bars %}{% include '_target.html' %}{% endif %}
 <main>
 {% for message in get_flashed_messages() %}<div class="flash">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}

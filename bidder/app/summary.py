@@ -1,8 +1,8 @@
 """Month summary of the Target bar: everything between the first and the last day of the calendar month of the bid package.
 
 Pure calculation (no database, no web layer). Days outside the month are ignored: a pairing that crosses the end of the month
-counts for its days inside the month only. Credit and duty are taken per duty day; per diems are known for the whole pairing
-and are shared in proportion to the number of its days inside the month.
+counts for its days inside the month only. Credit and duty are taken per duty day; per diems and TAFB are known for the whole
+pairing and are shared in proportion to the number of its days inside the month.
 """
 import datetime as dt
 
@@ -10,7 +10,7 @@ import datetime as dt
 def compute(details, keys, first, last, pay, average, margin):
     """details: {pairing id: detail}; keys: selected trip keys ("id|YYYY-MM-DD"); first/last: dates; pay: pay settings;
     average: blocking average (hours) of the user's position or None; margin: hours either side of it."""
-    worked, credit, duty, meals_cad, meals_us = set(), 0, 0, 0.0, 0.0
+    worked, credit, duty, tafb, meals_cad, meals_us = set(), 0, 0, 0.0, 0.0, 0.0
     for key in keys:
         pairing_id, _, start = key.partition("|")
         detail = details.get(pairing_id)
@@ -36,10 +36,11 @@ def compute(details, keys, first, last, pay, average, margin):
                     credit += d.get("credit") or 0
                     duty += d.get("time") or 0
         share = len(inside) / n
+        tafb += (detail.get("tafb") or 0) * share
         meals_cad += (detail.get("meals_cad") or 0) * share
         meals_us += (detail.get("meals_us") or 0) * share
     month_days = (last - first).days + 1
-    result = {"month": [first.isoformat(), last.isoformat()], "actual": credit, "worked": len(worked),
+    result = {"month": [first.isoformat(), last.isoformat()], "actual": credit, "duty": duty, "tafb": round(tafb), "worked": len(worked),
               "off": month_days - len(worked), "low": None, "high": None, "pay": None}
     if average is not None:
         result["low"], result["high"] = round((average - margin) * 60), round((average + margin) * 60)

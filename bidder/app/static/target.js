@@ -25,6 +25,9 @@
     $("t-days").hidden = false;
     $("t-worked").textContent = d.worked;
     $("t-off").textContent = d.off;
+    $("t-hours").hidden = false;
+    $("t-duty-hours").textContent = hours(d.duty);
+    $("t-tafb-hours").textContent = hours(d.tafb);
     $("t-pay").hidden = !d.pay;
     $("t-paynote").hidden = !!d.pay;
     if (d.pay) {
