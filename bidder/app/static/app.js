@@ -17,9 +17,9 @@
         body: JSON.stringify(body || {})
       });
     },
-    /* Normal / Highlight / Hide of a pairing (every operating date), saved in the personal database */
-    setMark: function (id, mark) {
-      return window.bidder.send("/api/pairing-mark", { pairing_id: id, mark: mark }).then(function (r) {
+    /* Normal / Highlight / Hide of a pairing in one bid month, saved in the personal database */
+    setMark: function (id, month, mark) {
+      return window.bidder.send("/api/pairing-mark", { pairing_id: id, month: month, mark: mark }).then(function (r) {
         if (!r.ok) throw new Error("save failed");
       });
     },
@@ -34,4 +34,12 @@
       return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()];
     }
   };
+})();
+/* height of the fixed top, used to scroll below it */
+(function () {
+  "use strict";
+  var top = document.querySelector(".sticky-top");
+  if (top && window.ResizeObserver) {
+    new ResizeObserver(function () { document.documentElement.style.setProperty("--top-h", (top.offsetHeight + 6) + "px"); }).observe(top);
+  }
 })();

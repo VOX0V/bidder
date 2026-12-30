@@ -127,10 +127,11 @@ tables:
 
   pairing_marks:
     database: user
-    name: pairing_marks
+    name: month_marks
     columns:
-      - {position: 1, key: pairing_id, name: pairing_id, type: text, primary_key: true, note: "pairing ID, every operating date"}
-      - {position: 2, key: mark, name: mark, type: text, note: "hide or highlight (Monthly view)"}
+      - {position: 1, key: month, name: month, type: text, note: "YYYY-MM of the bid package the mark applies to"}
+      - {position: 2, key: pairing_id, name: pairing_id, type: text, note: "pairing ID"}
+      - {position: 3, key: mark, name: mark, type: text, note: "hide or highlight"}
 
   user_filters:
     database: user

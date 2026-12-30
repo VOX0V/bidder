@@ -9,13 +9,14 @@
 <link rel="stylesheet" href="{{ asset('style.css') }}">
 </head>
 <body>
+<div class="sticky-top">
 <header class="top">
   <nav>
     <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ asset('logo.svg') }}" alt="" width="24" height="24"><span>bidder</span>{% if g.user %}<small>v{{ config.APP_VERSION }}</small>{% endif %}</a>
     {% if g.user %}
     <a href="{{ url_for('main.data_page') }}"{% if request.endpoint == 'main.data_page' %} aria-current="page"{% endif %}>Upload</a>
     <a href="{{ url_for('main.pairings_page') }}"{% if request.endpoint == 'main.pairings_page' %} aria-current="page"{% endif %}>Pairings</a>
-    <a href="{{ url_for('main.home') }}"{% if request.endpoint == 'main.home' %} aria-current="page"{% endif %}>Monthly</a>
+    <a href="{{ url_for('main.home') }}"{% if request.endpoint == 'main.home' %} aria-current="page"{% endif %}>Calendar</a>
     <a href="{{ url_for('main.selection_page') }}"{% if request.endpoint == 'main.selection_page' %} aria-current="page"{% endif %}>Selection</a>
     <a href="{{ url_for('main.vac_page') }}"{% if request.endpoint == 'main.vac_page' %} aria-current="page"{% endif %}>Vac</a>
     {% endif %}
@@ -31,6 +32,7 @@
 {% set shared_bars = g.user and request.endpoint in ('main.home', 'main.pairings_page') %}
 {% if shared_bars %}{% include '_filters.html' %}{% endif %}
 {% if shared_bars %}{% include '_target.html' %}{% endif %}
+</div>
 <main>
 {% for message in get_flashed_messages() %}<div class="flash">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}

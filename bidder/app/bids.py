@@ -222,7 +222,7 @@ def monthly_payload():
     """One entry per trip for the monthly table. The band text follows monthly.band in fields.yml."""
     monthly, error = catalog.load_monthly()
     band = list(dict.fromkeys(monthly["band"]))                     # validated against the catalog
-    keys = list(dict.fromkeys(MONTHLY_KEYS + band))
+    keys = list(dict.fromkeys(MONTHLY_KEYS + band + ["bid_month"]))
     id_, key_ = ROWS.n("id"), ROWS.n("trip_key")
     conn = bid_connect()
     try:
@@ -241,6 +241,7 @@ def monthly_payload():
     for r in rows:
         parts = [_fmt(r[f], catalog.KNOWN[f][1]) for f in monthly["band"]]
         trip = {k: r[k] for k in MONTHLY_KEYS}
+        trip["month"] = r["bid_month"]
         trip["label"] = " ".join(x for x in parts if x) or r["trip_id"] or ""
         trip["win_start"], trip["win_end"] = windows.get(r["trip_key"], (None, None))
         trips.append(trip)

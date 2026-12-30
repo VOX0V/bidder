@@ -4,7 +4,7 @@
 }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
-header.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+header.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
 header.top nav { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; }
 header.top a, .linklike { color:var(--ink); text-decoration:none; background:none; border:0; font:inherit; cursor:pointer; padding:2px 0; }
 header.top a:hover, .linklike:hover { color:var(--acc); }
@@ -148,3 +148,13 @@ input.hour { width:4.5em; }
 .mt-band.cont-l { border-left-style:dashed; border-top-left-radius:0; border-bottom-left-radius:0; }
 .mt-band.cont-r { border-right-style:dashed; border-top-right-radius:0; border-bottom-right-radius:0; }
 .vac-tag { background:var(--vac); color:#1a1a1a; border-radius:4px; padding:1px 8px; font-weight:700; }
+/* Title, Filters and Target bars stay on screen */
+.sticky-top { position:sticky; top:0; z-index:20; }
+.mt-month-title { scroll-margin-top:var(--top-h, 180px); }
+/* Day types of the Calendar */
+.day-panel { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:40; width:min(380px, calc(100vw - 16px)); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; box-shadow:0 6px 24px rgba(0,0,0,.35); }
+.day-panel[hidden] { display:none; }
+.day-types { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+.day-type { font:inherit; font-weight:700; padding:8px 0; cursor:pointer; color:var(--ink); background:color-mix(in srgb, var(--vac) 35%, var(--panel)); border:2px solid var(--vac); border-radius:6px; }
+.day-type[aria-pressed="true"] { background:var(--vac); color:#1a1a1a; }
+.mt-day.pick { box-shadow:inset 0 0 0 2px var(--acc); }

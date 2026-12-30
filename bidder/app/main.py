@@ -83,6 +83,7 @@ def api_monthly():
     payload["position"] = userdata.prefs()["position"]
     payload["vac"] = userdata.vac_days()
     payload["vac_types"] = catalog.load_vacation()[0]["types"]
+    payload["on_color"] = catalog.load_pairings()[0]["highlight_color"]
     payload["filters"] = userdata.filters()
     return jsonify(payload)
 
@@ -135,17 +136,22 @@ def api_selection_set():
     return jsonify({"selected": body["selected"]})
 
 
-@main_bp.route("/api/off-day", methods=["POST"])
+@main_bp.route("/api/day", methods=["POST"])
 @login_required
-def api_off_day_set():
+def api_day_set():
+    """{from, to, type}: type is ON, OFF, a vacation code, or empty (normal day); to is optional."""
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or not isinstance(body.get("off"), bool):
+    if not isinstance(body, dict):
         return jsonify({"error": "Invalid request."}), 400
+    code = body.get("type") or None
+    if code is not None and code not in ["ON", "OFF"] + [t["code"] for t in catalog.load_vacation()[0]["types"]]:
+        return jsonify({"error": "Unknown day type."}), 400
     try:
-        userdata.set_off_day(body.get("day"), body["off"])
+        days = userdata.period(body.get("from"), body.get("to"))
+        userdata.set_days(days, code)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    return jsonify({"off": body["off"]})
+    return jsonify({"days": days})
 
 
 @main_bp.route("/api/pairing-mark", methods=["POST"])
@@ -155,7 +161,7 @@ def api_pairing_mark():
     if not isinstance(body, dict):
         return jsonify({"error": "Invalid request."}), 400
     try:
-        userdata.set_mark(body.get("pairing_id"), body.get("mark"))
+        userdata.set_mark(body.get("pairing_id"), body.get("month"), body.get("mark"))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"mark": body["mark"]})
@@ -189,8 +195,9 @@ def api_suggest():
     margin = catalog.load_monthly()[0]["target_margin"]
     trips = [t for t in bids.monthly_payload()["trips"] if (t["trip_start"] or "").startswith(month)]
     keys = {t["trip_key"] for t in trips}
+    marks = {k.partition("|")[2]: v for k, v in userdata.marks().items() if k.startswith(month + "|")}
     rules, rules_error = suggest.load_rules()
-    result = suggest.compute(trips, [k for k in userdata.selected_keys() if k in keys], userdata.off_days(), userdata.marks(),
+    result = suggest.compute(trips, [k for k in userdata.selected_keys() if k in keys], userdata.off_days(), marks,
                              userdata.prefs()["min_gap"], round((average - margin) * 60), round((average + margin) * 60), rules)
     result["rules_error"] = rules_error
     return jsonify(result)
@@ -232,21 +239,5 @@ def vac_page():
 @main_bp.route("/api/vac")
 @login_required
 def api_vac():
-    return jsonify({"days": userdata.vac_days(), "types": catalog.load_vacation()[0]["types"]})
-
-
-@main_bp.route("/api/vac", methods=["POST"])
-@login_required
-def api_vac_set():
-    """{day, type}: an empty type removes the day."""
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return jsonify({"error": "Invalid request."}), 400
-    code = body.get("type") or None
-    if code is not None and code not in [t["code"] for t in catalog.load_vacation()[0]["types"]]:
-        return jsonify({"error": "Unknown vacation type."}), 400
-    try:
-        userdata.set_vac([body.get("day")], code)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify({"saved": True})
+    days = {day: code for day, code in userdata.vac_days().items() if code != "ON"}
+    return jsonify({"days": days, "types": catalog.load_vacation()[0]["types"]})

@@ -5,7 +5,7 @@ OFF days (days the user does not want to work) are stored by date. Pay settings 
 """
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import schema
 from .pdf_import import POSITIONS
@@ -24,6 +24,8 @@ MAX_SELECTION = 5000
 MAX_OFF_DAYS = 400
 MAX_MARKS = 5000
 MAX_VAC_DAYS = 2000
+MAX_PERIOD = 366
+MONTH_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 MARK_VALUES = ("hide", "highlight")
 PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
 GAP_RE = re.compile(r"(\d{1,2}):([0-5]\d)")
@@ -86,26 +88,6 @@ def off_days(username=None):
         conn.close()
 
 
-def set_off_day(day, off, username=None):
-    if not isinstance(day, str) or not DAY_RE.fullmatch(day):
-        raise ValueError("Invalid date.")
-    try:
-        datetime.strptime(day, "%Y-%m-%d")
-    except ValueError:
-        raise ValueError("Invalid date.") from None
-    conn = _open(username or current_username())
-    try:
-        if off:
-            if conn.execute(f"SELECT COUNT(*) FROM {OFF_DAYS.name}").fetchone()[0] >= MAX_OFF_DAYS:
-                raise ValueError("OFF day limit reached.")
-            conn.execute(f"INSERT OR IGNORE INTO {OFF_DAYS.name} ({OFF_DAYS.n('day')}) VALUES (?)", (day,))
-        else:
-            conn.execute(f"DELETE FROM {OFF_DAYS.name} WHERE {OFF_DAYS.n('day')}=?", (day,))
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def pay_settings(username=None):
     """{'hourly_rate', 'tax_percent', 'exchange_rate'}; a value is None until the user sets it."""
     conn = _open(username or current_username())
@@ -142,29 +124,30 @@ def set_pay_settings(raw, username=None):
 
 
 def marks(username=None):
-    """{pairing_id: 'hide' | 'highlight'}, applied to every operating date of the pairing."""
+    """{'YYYY-MM|pairing_id': 'hide' | 'highlight'}: a mark applies to one bid month only."""
     conn = _open(username or current_username())
     try:
-        return {r[0]: r[1] for r in conn.execute(f"SELECT {MARKS.n('pairing_id')}, {MARKS.n('mark')} FROM {MARKS.name}")}
+        return {f"{r[0]}|{r[1]}": r[2] for r in conn.execute(f"SELECT {MARKS.names(['month', 'pairing_id', 'mark'])} FROM {MARKS.name}")}
     finally:
         conn.close()
 
 
-def set_mark(pairing_id, mark, username=None):
-    """mark: 'hide', 'highlight' or 'none' (clears the mark)."""
+def set_mark(pairing_id, month, mark, username=None):
+    """mark: 'hide', 'highlight' or 'none' (clears the mark) for the pairing in one bid month."""
     if not isinstance(pairing_id, str) or not PAIRING_ID_RE.fullmatch(pairing_id):
         raise ValueError("Invalid pairing id.")
+    if not isinstance(month, str) or not MONTH_RE.fullmatch(month):
+        raise ValueError("Invalid month.")
     if mark not in MARK_VALUES + ("none",):
         raise ValueError("Invalid mark.")
     conn = _open(username or current_username())
     try:
-        if mark == "none":
-            conn.execute(f"DELETE FROM {MARKS.name} WHERE {MARKS.n('pairing_id')}=?", (pairing_id,))
-        else:
+        conn.execute(f"DELETE FROM {MARKS.name} WHERE {MARKS.n('month')}=? AND {MARKS.n('pairing_id')}=?", (month, pairing_id))
+        if mark != "none":
             if conn.execute(f"SELECT COUNT(*) FROM {MARKS.name}").fetchone()[0] >= MAX_MARKS:
                 raise ValueError("Mark limit reached.")
-            conn.execute(f"INSERT OR REPLACE INTO {MARKS.name} ({MARKS.names(['pairing_id', 'mark'])}) VALUES (?, ?)",
-                         (pairing_id, mark))
+            conn.execute(f"INSERT INTO {MARKS.name} ({MARKS.names(['month', 'pairing_id', 'mark'])}) VALUES (?, ?, ?)",
+                         (month, pairing_id, mark))
         conn.commit()
     finally:
         conn.close()
@@ -247,25 +230,37 @@ def vac_days(username=None):
         conn.close()
 
 
-def set_vac(days, code, username=None):
-    """Sets (or clears, when code is None) the vacation type of a list of days: one day today, a period later."""
-    for day in days:
-        if not isinstance(day, str) or not DAY_RE.fullmatch(day):
+def period(first, last):
+    """Every day from first to last (YYYY-MM-DD, both included); last empty = one day."""
+    days = []
+    for text in (first, last or first):
+        if not isinstance(text, str) or not DAY_RE.fullmatch(text):
             raise ValueError("Invalid date.")
         try:
-            datetime.strptime(day, "%Y-%m-%d")
+            days.append(date.fromisoformat(text))
         except ValueError:
             raise ValueError("Invalid date.") from None
+    start, end = sorted(days)
+    if (end - start).days >= MAX_PERIOD:
+        raise ValueError("The period is too long.")
+    return [(start + timedelta(days=i)).isoformat() for i in range((end - start).days + 1)]
+
+
+def set_days(days, code, username=None):
+    """Gives a list of days one type: 'OFF', 'ON', a vacation code, or None (normal day)."""
     conn = _open(username or current_username())
     try:
         for day in days:
-            if code is None:
-                conn.execute(f"DELETE FROM {VAC.name} WHERE {VAC.n('day')}=?", (day,))
-            else:
-                conn.execute(f"INSERT OR REPLACE INTO {VAC.name} ({VAC.names(['day', 'type'])}) VALUES (?, ?)", (day, code))
-        if conn.execute(f"SELECT COUNT(*) FROM {VAC.name}").fetchone()[0] > MAX_VAC_DAYS:
-            conn.rollback()
-            raise ValueError("Vacation day limit reached.")
+            conn.execute(f"DELETE FROM {OFF_DAYS.name} WHERE {OFF_DAYS.n('day')}=?", (day,))
+            conn.execute(f"DELETE FROM {VAC.name} WHERE {VAC.n('day')}=?", (day,))
+            if code == "OFF":
+                conn.execute(f"INSERT INTO {OFF_DAYS.name} ({OFF_DAYS.n('day')}) VALUES (?)", (day,))
+            elif code is not None:
+                conn.execute(f"INSERT INTO {VAC.name} ({VAC.names(['day', 'type'])}) VALUES (?, ?)", (day, code))
+        for table, limit in ((OFF_DAYS, MAX_OFF_DAYS), (VAC, MAX_VAC_DAYS)):
+            if conn.execute(f"SELECT COUNT(*) FROM {table.name}").fetchone()[0] > limit:
+                conn.rollback()
+                raise ValueError("Day limit reached.")
         conn.commit()
     finally:
         conn.close()

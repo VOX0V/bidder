@@ -61,7 +61,9 @@ PREFIX_RE = re.compile(r"[A-Za-z0-9_]{1,20}")
 
 
 # Vacation types of the Vac tab. credit (hours) is reserved: not used by any calculation yet.
-VACATION_DEFAULT = {"types": [{"code": c, "color": "#ff9800", "credit": None} for c in ("VAC", "STT", "SDO", "GDO")]}
+VACATION_DEFAULT = {"types": [{"code": c, "color": color, "credit": None} for c, color in (
+    ("PDO", "#ff9800"), ("GDO", "#d7b3ff"), ("VAC", "#90ee90"), ("FAM", "#ff9800"), ("SDO", "#ff9ecb"), ("STT", "#90ee90"))]}
+RESERVED_DAY_CODES = ("ON", "OFF")
 VAC_CODE_RE = re.compile(r"[A-Za-z0-9_]{1,10}")
 
 
@@ -78,12 +80,13 @@ def _parse_vacation(raw):
         if not isinstance(item, dict) or set(item) - {"code", "color", "credit"}:
             return None, error
         code, color, credit = item.get("code"), item.get("color", "#ff9800"), item.get("credit")
-        if not isinstance(code, str) or not VAC_CODE_RE.fullmatch(code) or code in seen \
+        if not isinstance(code, str) or not VAC_CODE_RE.fullmatch(code) or code in seen or code.upper() in RESERVED_DAY_CODES \
                 or not isinstance(color, str) or not COLOR_RE.fullmatch(color) \
                 or (credit is not None and (not _number(credit) or not 0 <= credit <= 1000)):
             return None, error
         seen.add(code)
         types.append({"code": code, "color": color, "credit": credit})
+    types += [dict(t) for t in VACATION_DEFAULT["types"] if t["code"] not in seen]   # the day buttons need all of them
     return {"types": types}, []
 
 

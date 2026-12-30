@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17
+- "Monthly" is renamed "Calendar"; the view goes to the month chosen in the Filters bar.
+- Day types on the Calendar: click a day (and a second one for a period), then ON, PDO, GDO, VAC, OFF, FAM, SDO or STT.
+  One type per day; clicking the active one gives a normal day. ON marks a day in the highlight color. Only OFF hides pairings.
+- Vac tab: entry by period; consecutive days of one type are shown as one line. New types PDO and FAM (added to an existing
+  `fields.yml` automatically).
+- High and Hide apply to one bid month only (new personal table `month_marks`: earlier marks are not carried over).
+- The title, Filters and Target bars stay on screen while scrolling.
+- Nothing to delete and no new import.
+
 ## 0.16
 - Navigation: "Data" is renamed "Upload" and comes first; Accounts and Security are tabs of Admin, which moved to the right.
 - The PDF import moved from Admin to the Upload page (admins only).

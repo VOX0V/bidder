@@ -4,7 +4,7 @@
   var DAY_W = 46, LANE_H = 26;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], vac = {}, vacColors = {}, preview = new Set(), months = [], openKey = null, openDay = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], vac = {}, vacColors = {}, preview = new Set(), months = [], openKey = null, pickFrom = null, pickTo = null, dayTypes = [], onColor = "#ffd54a", followMonth = false, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -43,6 +43,8 @@
     }
     return false;
   }
+
+  function markOf(t) { return marks[t.month + "|" + t.trip_id]; }
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -91,7 +93,9 @@
     Array.from(years).sort().forEach(function (year) {
       for (var m = 0; m < 12; m++) {
         var month = { first: Date.UTC(year, m, 1) / 86400000, n: new Date(Date.UTC(year, m + 1, 0)).getUTCDate() };
-        box.appendChild(el("h2", "mt-month-title", MONTHS[m] + " " + year));
+        month.title = el("h2", "mt-month-title", MONTHS[m] + " " + year);
+        month.key = year + "-" + two(m + 1);
+        box.appendChild(month.title);
         var scroll = el("div", "mt-scroll"), inner = el("div", "mt-inner");
         month.head = el("div", "mt-head");
         month.body = el("div", "mt-body");
@@ -106,9 +110,11 @@
     var code = vac[dayText(n)];
     if (!code) return null;
     node.classList.add("vac");
-    node.style.setProperty("--vac", vacColors[code] || "#ff9800");
+    node.style.setProperty("--vac", code === "ON" ? onColor : vacColors[code] || "#ff9800");
     return code;
   }
+
+  function picked(n) { return pickFrom != null && n >= pickFrom && n <= pickTo; }
 
   function buildHead() {
     months.forEach(function (month) {
@@ -118,10 +124,10 @@
       for (var i = 0; i < month.n; i++) {
         let n = month.first + i;
         var d = dateOf(n), wd = d.getUTCDay();
-        let cell = el("button", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (offDays.has(n) ? " off" : ""));
+        let cell = el("button", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (offDays.has(n) ? " off" : "") + (picked(n) ? " pick" : ""));
         cell.type = "button";
         cell.title = dayText(n) + (offDays.has(n) ? " (OFF)" : "");
-        cell.addEventListener("click", function () { openDayDialog(n, cell); });
+        cell.addEventListener("click", function () { pickDay(n); });
         cell.appendChild(el("span", null, DOW[wd]));
         cell.appendChild(el("strong", null, two(d.getUTCDate())));
         var code = setVacColor(cell, n);
@@ -136,7 +142,7 @@
   function band(t, month) {
     var from = Math.max(t.start, month.first), to = Math.min(t.start + t.span, month.first + month.n);
     var node = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : "") +
-      (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : "") +
+      (markOf(t) === "highlight" ? " hl" : "") + (markOf(t) === "hide" ? " hid" : "") +
       (t.ghost ? " ghost" : "") + (preview.has(t.trip_key) ? " prev" : "") +
       (t.start < month.first ? " cont-l" : "") + (t.start + t.span > to ? " cont-r" : ""), t.label);
     node.type = "button";
@@ -154,7 +160,7 @@
     var matching = placed.filter(tripFilter);
     selTrips = trips.filter(function (t) { return selected.has(t.trip_key) && t.ws != null; });
     var offFree = matching.filter(function (t) { return !touchesOff(t); });
-    var visible = offFree.filter(function (t) { return selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
+    var visible = offFree.filter(function (t) { return selected.has(t.trip_key) || markOf(t) !== "hide"; });
     visible.forEach(function (t) { t.ghost = !preview.has(t.trip_key) && tooClose(t); });
     visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
     months.forEach(function (month) {
@@ -238,23 +244,22 @@
     }
   }
 
-  function tripId(key) {
-    var t = trips.filter(function (x) { return x.trip_key === key; })[0];
-    return t ? t.trip_id : null;
+  function tripOf(key) {
+    return trips.filter(function (x) { return x.trip_key === key; })[0] || null;
   }
 
   function updateMarks() {
-    var id = openKey != null ? tripId(openKey) : null, current = id && marks[id] ? marks[id] : "none";
+    var t = openKey != null ? tripOf(openKey) : null, current = (t && markOf(t)) || "none";
     Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-mark") === current ? "true" : "false");
     });
   }
 
   function setMark(mark) {
-    var id = openKey != null ? tripId(openKey) : null;
-    if (!id) return;
-    window.bidder.setMark(id, mark).then(function () {
-      if (mark === "none") delete marks[id]; else marks[id] = mark;
+    var t = openKey != null ? tripOf(openKey) : null;
+    if (!t) return;
+    window.bidder.setMark(t.trip_id, t.month, mark).then(function () {
+      if (mark === "none") delete marks[t.month + "|" + t.trip_id]; else marks[t.month + "|" + t.trip_id] = mark;
       updateMarks(); render();
       $("detail-msg").textContent = "";
     }).catch(function () { $("detail-msg").textContent = "Could not save the mark."; });
@@ -283,41 +288,79 @@
     lastFocus = null;
   }
 
-  /* ---- OFF days: a day marked OFF hides every trip that touches it ---- */
+  /* ---- day types: click a day, then optionally a second one for a period; one type per day ---- */
 
-  function updateDayDialog() {
-    var off = openDay != null && offDays.has(openDay);
-    $("day-status").textContent = off ? "This day is OFF: trips that touch it are hidden." : "This day is ON.";
-    $("day-toggle").textContent = off ? "Set ON" : "Set OFF";
+  function dayCode(n) { return offDays.has(n) ? "OFF" : vac[dayText(n)] || ""; }
+
+  function commonCode() {
+    var code = dayCode(pickFrom);
+    for (var n = pickFrom + 1; n <= pickTo; n++) if (dayCode(n) !== code) return null;
+    return code;
   }
 
-  function openDayDialog(n, trigger) {
-    openDay = n;
-    lastFocus = trigger || document.activeElement;
-    var d = dateOf(n);
-    $("day-title").textContent = DOW[d.getUTCDay()] + " " + dayText(n);
+  function updateDayPanel() {
+    $("day-panel").hidden = pickFrom == null;
+    if (pickFrom == null) return;
+    $("day-title").textContent = dayText(pickFrom) + (pickTo !== pickFrom ? " \u2192 " + dayText(pickTo) : "");
+    var current = commonCode();
+    Array.prototype.forEach.call($("day-types").children, function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-type") === current ? "true" : "false");
+    });
+  }
+
+  /* first click: one day; second click: period up to that day; a third click starts again */
+  var anchor = null;
+  function pickDay(n) {
+    if (anchor == null) { anchor = pickFrom = pickTo = n; }
+    else { pickFrom = Math.min(anchor, n); pickTo = Math.max(anchor, n); anchor = null; }
     $("day-msg").textContent = "";
-    updateDayDialog();
-    $("day-dialog").hidden = false;
-    $("day-toggle").focus();
+    buildHead(); updateDayPanel();
   }
 
-  function closeDayDialog() {
-    $("day-dialog").hidden = true;
-    openDay = null;
-    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
-    lastFocus = null;
+  function closeDayPanel() {
+    anchor = pickFrom = pickTo = null;
+    buildHead(); updateDayPanel();
   }
 
-  function toggleOff() {
-    if (openDay == null) return;
-    var n = openDay, want = !offDays.has(n);
-    window.bidder.send("/api/off-day", { day: dayText(n), off: want }).then(function (r) {
+  function setDayType(type) {
+    if (pickFrom == null) return;
+    var want = commonCode() === type ? "" : type;
+    window.bidder.send("/api/day", { from: dayText(pickFrom), to: dayText(pickTo), type: want }).then(function (r) {
       if (!r.ok) throw new Error("save failed");
-      if (want) offDays.add(n); else offDays.delete(n);
-      buildHead(); render(); updateDayDialog();
-      $("day-msg").textContent = "";
-    }).catch(function () { $("day-msg").textContent = "Could not save the day."; });
+      return r.json();
+    }).then(function (d) {
+      d.days.forEach(function (text) {
+        var n = dayNumber(text);
+        offDays.delete(n); delete vac[text];
+        if (want === "OFF") offDays.add(n); else if (want) vac[text] = want;
+      });
+      closeDayPanel(); render();
+    }).catch(function () { $("day-msg").textContent = "Could not save the days."; });
+  }
+
+  /* two rows as requested; extra types of fields.yml follow */
+  function buildDayButtons() {
+    var rows = [["ON", "PDO", "GDO", "VAC"], ["OFF", "FAM", "SDO", "STT"]];
+    var known = rows[0].concat(rows[1]);
+    var extra = dayTypes.map(function (t) { return t.code; }).filter(function (c) { return known.indexOf(c) < 0; });
+    var box = $("day-types");
+    box.replaceChildren();
+    known.concat(extra).forEach(function (code) {
+      var b = el("button", "day-type", code);
+      b.type = "button";
+      b.setAttribute("data-type", code);
+      b.style.setProperty("--vac", code === "ON" ? onColor : code === "OFF" ? "var(--danger)" : vacColors[code] || "#ff9800");
+      b.addEventListener("click", function () { setDayType(code); });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---- the view goes to the month chosen in the Filters bar ---- */
+
+  function goToMonth() {
+    var key = $("f-month").value;
+    var month = months.filter(function (m) { return m.key === key; })[0];
+    if (month) month.title.scrollIntoView({ block: "start" });
   }
 
   /* ---- start ---- */
@@ -328,7 +371,10 @@
     marks = payload.marks || {};
     minGap = payload.min_gap || null;
     vac = payload.vac || {};
-    (payload.vac_types || []).forEach(function (t) { vacColors[t.code] = t.color; });
+    dayTypes = payload.vac_types || [];
+    dayTypes.forEach(function (t) { vacColors[t.code] = t.color; });
+    onColor = payload.on_color || onColor;
+    buildDayButtons();
     if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
     (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
@@ -346,11 +392,18 @@
     buildHead();
     render();
     window.bidderFilters.onChange(render);
+    followMonth = true;
+    goToMonth();
+    setTimeout(function () { followMonth = false; }, 2000);   /* later refreshes never move the view */
+    $("f-month").addEventListener("change", function () {
+      followMonth = true; goToMonth();
+      setTimeout(function () { followMonth = false; }, 2000);
+    });
   }
 
-  $("day-toggle").addEventListener("click", toggleOff);
-  $("day-close").addEventListener("click", closeDayDialog);
-  $("day-dialog").addEventListener("click", function (event) { if (event.target === $("day-dialog")) closeDayDialog(); });
+  $("day-close").addEventListener("click", closeDayPanel);
+  /* the Target bar changes the height of the fixed top once loaded: aim at the month again */
+  document.addEventListener("bidder:target", function () { if (followMonth) { followMonth = false; goToMonth(); } });
   $("detail-close").addEventListener("click", closeDetail);
   Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
     b.addEventListener("click", function () { setMark(b.getAttribute("data-mark")); });
@@ -361,7 +414,7 @@
   });
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
-    if (!$("day-dialog").hidden) closeDayDialog();
+    if (!$("day-panel").hidden) closeDayPanel();
     else if (!$("detail").hidden) closeDetail();
   });
 

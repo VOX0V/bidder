@@ -6,6 +6,8 @@
   var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var all = [], pay = {}, marks = {}, groupLabels = {}, payScale = {}, openId = null, lastFocus = null;
 
+  function markKey(id) { return $("f-month").value + "|" + id; }
+
   function el(tag, cls, text) {
     var node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -97,7 +99,7 @@
   /* one bar per pairing: click opens the details; High / Hide at the right (none pressed = Normal) */
   function bar(p, pr, ranges) {
     var row = el("div", "pbar");
-    if (marks[p.id]) row.setAttribute("data-mark", marks[p.id]);
+    if (marks[markKey(p.id)]) row.setAttribute("data-mark", marks[markKey(p.id)]);
     var main = el("button", "pbar-main");
     main.type = "button";
     var head = el("div", "p-head");
@@ -132,7 +134,7 @@
     [["highlight", "High"], ["hide", "Hide"]].forEach(function (m) {
       var b = el("button", "btn secondary", m[1]);
       b.type = "button";
-      b.setAttribute("aria-pressed", marks[p.id] === m[0] ? "true" : "false");
+      b.setAttribute("aria-pressed", marks[markKey(p.id)] === m[0] ? "true" : "false");
       b.addEventListener("click", function () { toggleMark(p.id, m[0]); });
       tools.appendChild(b);
     });
@@ -141,9 +143,9 @@
   }
 
   function toggleMark(id, mark) {
-    var want = marks[id] === mark ? "none" : mark;
-    window.bidder.setMark(id, want).then(function () {
-      if (want === "none") delete marks[id]; else marks[id] = want;
+    var month = $("f-month").value, key = markKey(id), want = marks[key] === mark ? "none" : mark;
+    window.bidder.setMark(id, month, want).then(function () {
+      if (want === "none") delete marks[key]; else marks[key] = want;
       updateMarks(); render();
     }).catch(function () { $("msg").textContent = "Could not save the mark."; });
   }
@@ -241,7 +243,7 @@
   }
 
   function updateMarks() {
-    var current = openId != null && marks[openId] ? marks[openId] : "none";
+    var current = openId != null && marks[markKey(openId)] ? marks[markKey(openId)] : "none";
     Array.prototype.forEach.call(document.querySelectorAll(".mark-row button"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-mark") === current ? "true" : "false");
     });
@@ -249,9 +251,9 @@
 
   function setMark(mark) {
     if (openId == null) return;
-    var id = openId;
-    window.bidder.setMark(id, mark).then(function () {
-      if (mark === "none") delete marks[id]; else marks[id] = mark;
+    var id = openId, month = $("f-month").value, key = markKey(id);
+    window.bidder.setMark(id, month, mark).then(function () {
+      if (mark === "none") delete marks[key]; else marks[key] = mark;
       updateMarks(); render();
       $("detail-msg").textContent = "";
     }).catch(function () { $("detail-msg").textContent = "Could not save the mark."; });

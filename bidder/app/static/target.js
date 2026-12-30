@@ -41,7 +41,7 @@
     var ticket = ++latest, box = $("f-month");
     fetch("/api/summary?month=" + encodeURIComponent(box ? box.value : ""), { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
-      .then(function (d) { if (ticket === latest) show(d); })
+      .then(function (d) { if (ticket === latest) { show(d); document.dispatchEvent(new Event("bidder:target")); } })
       .catch(function () { $("target").hidden = true; });
   }
 
