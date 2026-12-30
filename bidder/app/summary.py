@@ -1,4 +1,4 @@
-"""Month summary of the Target bar: everything between the first and the last day of the calendar month of the bid package.
+"""Month summary of the Target bar: everything between the first and the last day of the selected calendar month.
 
 Pure calculation (no database, no web layer). Days outside the month are ignored: a pairing that crosses the end of the month
 counts for its days inside the month only. Credit and duty are taken per duty day; per diems and TAFB are known for the whole
@@ -8,12 +8,12 @@ import datetime as dt
 
 
 def compute(details, keys, first, last, pay, average, margin):
-    """details: {pairing id: detail}; keys: selected trip keys ("id|YYYY-MM-DD"); first/last: dates; pay: pay settings;
+    """details: {trip key: detail}; keys: selected trip keys ("id|YYYY-MM-DD"); first/last: dates; pay: pay settings;
     average: blocking average (hours) of the user's position or None; margin: hours either side of it."""
     worked, credit, duty, tafb, meals_cad, meals_us = set(), 0, 0, 0.0, 0.0, 0.0
     for key in keys:
-        pairing_id, _, start = key.partition("|")
-        detail = details.get(pairing_id)
+        start = key.partition("|")[2]
+        detail = details.get(key)
         try:
             start = dt.date.fromisoformat(start)
         except ValueError:

@@ -136,3 +136,15 @@ input.hour { width:4.5em; }
 .pbar-marks { display:flex; gap:6px; padding:0 12px 8px; flex-shrink:0; }
 .pbar[data-mark="highlight"] { border-left:6px solid var(--hl, #ffd54a); background:color-mix(in srgb, var(--hl, #ffd54a) 18%, var(--panel)); }
 .pbar[data-mark="hide"] { opacity:.35; border-style:dashed; }
+/* Administration tabs */
+.tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:14px; border-bottom:1px solid var(--line); }
+.tabs a { padding:6px 14px; color:var(--ink); text-decoration:none; border-bottom:2px solid transparent; }
+.tabs a[aria-current="page"] { color:var(--acc); border-bottom-color:var(--acc); font-weight:600; }
+/* Stacked months and vacation days (color of each type: vacation.types in fields.yml) */
+.mt-month-title { margin:14px 0 6px; }
+#mt-months .mt-scroll { max-height:none; }
+.mt-day.vac, .mt-col.vac { background:color-mix(in srgb, var(--vac) 35%, transparent); }
+.mt-vac { display:block; font-size:9px; font-weight:700; color:var(--ink); }
+.mt-band.cont-l { border-left-style:dashed; border-top-left-radius:0; border-bottom-left-radius:0; }
+.mt-band.cont-r { border-right-style:dashed; border-top-right-radius:0; border-bottom-right-radius:0; }
+.vac-tag { background:var(--vac); color:#1a1a1a; border-radius:4px; padding:1px 8px; font-weight:700; }

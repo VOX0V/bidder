@@ -16,12 +16,14 @@ OFF_DAYS = schema.table("off_days")
 PAY = schema.table("pay_settings")
 PREFS = schema.table("user_prefs")
 MARKS = schema.table("pairing_marks")
+VAC = schema.table("vac_days")
 FILTERS = schema.table("user_filters")
-TABLES = (SELECTION, OFF_DAYS, PAY, PREFS, MARKS, FILTERS)
+TABLES = (SELECTION, OFF_DAYS, PAY, PREFS, MARKS, FILTERS, VAC)
 
 MAX_SELECTION = 5000
 MAX_OFF_DAYS = 400
 MAX_MARKS = 5000
+MAX_VAC_DAYS = 2000
 MARK_VALUES = ("hide", "highlight")
 PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
 GAP_RE = re.compile(r"(\d{1,2}):([0-5]\d)")
@@ -230,6 +232,40 @@ def set_filters(values, username=None):
     try:
         conn.execute(f"INSERT OR REPLACE INTO {FILTERS.name} ({FILTERS.names(['id', 'data'])}) VALUES (1, ?)",
                      (json.dumps(values, separators=(",", ":")),))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def vac_days(username=None):
+    """{'YYYY-MM-DD': vacation type code}, in date order."""
+    conn = _open(username or current_username())
+    try:
+        return {r[0]: r[1] for r in conn.execute(
+            f"SELECT {VAC.n('day')}, {VAC.n('type')} FROM {VAC.name} ORDER BY {VAC.n('day')}")}
+    finally:
+        conn.close()
+
+
+def set_vac(days, code, username=None):
+    """Sets (or clears, when code is None) the vacation type of a list of days: one day today, a period later."""
+    for day in days:
+        if not isinstance(day, str) or not DAY_RE.fullmatch(day):
+            raise ValueError("Invalid date.")
+        try:
+            datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("Invalid date.") from None
+    conn = _open(username or current_username())
+    try:
+        for day in days:
+            if code is None:
+                conn.execute(f"DELETE FROM {VAC.name} WHERE {VAC.n('day')}=?", (day,))
+            else:
+                conn.execute(f"INSERT OR REPLACE INTO {VAC.name} ({VAC.names(['day', 'type'])}) VALUES (?, ?)", (day, code))
+        if conn.execute(f"SELECT COUNT(*) FROM {VAC.name}").fetchone()[0] > MAX_VAC_DAYS:
+            conn.rollback()
+            raise ValueError("Vacation day limit reached.")
         conn.commit()
     finally:
         conn.close()

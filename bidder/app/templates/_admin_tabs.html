@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Administration">
+  <a href="{{ url_for('admin.index') }}"{% if request.blueprint == 'admin' %} aria-current="page"{% endif %}>General</a>
+  <a href="{{ url_for('accounts.list_view') }}"{% if request.blueprint == 'accounts' %} aria-current="page"{% endif %}>Accounts</a>
+  <a href="{{ url_for('security.index') }}"{% if request.blueprint == 'security' %} aria-current="page"{% endif %}>Security</a>
+</nav>

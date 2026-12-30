@@ -7,6 +7,7 @@ pairings: one row per trip (card and details of the Pairings tab). uploads: impo
 import datetime as dt
 import json
 import re
+from collections import Counter
 
 from . import catalog, schema
 from .db import bid_connect
@@ -52,29 +53,34 @@ def _last_upload(conn):
 
 
 def import_pdf(data, filename, username):
-    """Replace the shared data with the content of a bid package PDF. Returns (trips, rows, notes)."""
+    """Add a bid package PDF to the shared data, replacing the data of the same month only.
+    Returns (month, trips, rows, notes)."""
     prefixes = catalog.load_pairings()[0]["deadhead_prefixes"]
     parsed = parse_pdf(data, filename, prefixes)
     if not parsed["rows"]:
         raise ValueError("No trip found in this file; the existing data is kept.")
+    # the month of the package is the month of most operating dates (a few may spill into the next one)
+    month = Counter(row["trip_start"][:7] for row in parsed["rows"]).most_common(1)[0][0]
+    for row in parsed["rows"]:
+        row["bid_month"] = month
     cfg, _ = catalog.load_config()
     listed = {f["field"] for f in cfg}
     stored = [c for c in ROWS.columns if not c.primary_key]
     rows = [tuple(_text(row.get(c.key)) if (c.always or not c.label or c.key in listed) else None for c in stored)
             for row in parsed["rows"]]
     trips = len({row["trip_key"] for row in parsed["rows"]})
-    pairing_keys = ["pairing_id", "sequence", "summary", "detail"]
+    pairing_keys = ["pairing_id", "sequence", "summary", "detail", "bid_month"]
+    unique = {s["id"]: (i, s, d) for i, (s, d) in enumerate(parsed["pairings"])}
     upload_keys = ["filename", "uploaded_at", "username", "trips", "rows"]
     conn = bid_connect()
     try:
         conn.execute("BEGIN IMMEDIATE")
-        conn.execute(f"DELETE FROM {ROWS.name}")
-        conn.execute(f"DELETE FROM {PAIRINGS.name}")
-        conn.execute(f"DELETE FROM {TARGETS.name}")
-        conn.executemany(f"INSERT INTO {TARGETS.name} ({TARGETS.names(['position', 'blocking_avg'])}) VALUES (?,?)",
-                         sorted(parsed["targets"].items()))
-        conn.executemany(f"INSERT OR REPLACE INTO {PAIRINGS.name} ({PAIRINGS.names(pairing_keys)}) VALUES (?,?,?,?)",
-                         [(s["id"], i, json.dumps(s), json.dumps(d)) for i, (s, d) in enumerate(parsed["pairings"])])
+        for table in (ROWS, PAIRINGS, TARGETS):
+            conn.execute(f"DELETE FROM {table.name} WHERE {table.n('bid_month')}=?", (month,))
+        conn.executemany(f"INSERT INTO {TARGETS.name} ({TARGETS.names(['position', 'blocking_avg', 'bid_month'])}) VALUES (?,?,?)",
+                         [(pos, avg, month) for pos, avg in sorted(parsed["targets"].items())])
+        conn.executemany(f"INSERT INTO {PAIRINGS.name} ({PAIRINGS.names(pairing_keys)}) VALUES (?,?,?,?,?)",
+                         [(pid, i, json.dumps(s), json.dumps(d), month) for pid, (i, s, d) in unique.items()])
         conn.executemany(f"INSERT INTO {ROWS.name} ({ROWS.names([c.key for c in stored])}) "
                          f"VALUES ({','.join('?' * len(stored))})", rows)
         conn.execute(f"INSERT INTO {UPLOADS.name} ({UPLOADS.names(upload_keys)}) VALUES (?,?,?,?,?)",
@@ -85,7 +91,7 @@ def import_pdf(data, filename, username):
         raise
     finally:
         conn.close()
-    return trips, len(rows), parsed["notes"]
+    return month, trips, len(rows), parsed["notes"]
 
 
 def purge():
@@ -100,43 +106,63 @@ def purge():
         conn.close()
 
 
-def month_bounds():
-    """(first day, last day) of the calendar month of the earliest trip, or None: the period of every monthly calculation."""
+def months():
+    """Imported bid months ("YYYY-MM"), oldest first."""
     conn = bid_connect()
     try:
-        row = conn.execute(f"SELECT MIN({ROWS.n('trip_start')}) FROM {ROWS.name}").fetchone()
+        col = ROWS.n("bid_month")
+        return [r[0] for r in conn.execute(f"SELECT DISTINCT {col} FROM {ROWS.name} WHERE {col} IS NOT NULL ORDER BY {col}")]
     finally:
         conn.close()
-    try:
-        day = dt.date.fromisoformat(row[0]) if row and row[0] else None
-    except ValueError:
-        day = None
-    if day is None:
-        return None
-    first = day.replace(day=1)
+
+
+def month_label(month):
+    return dt.date.fromisoformat(month + "-01").strftime("%B %Y")
+
+
+def pick_month(wanted=None):
+    """wanted if it is imported; else the first imported month not in the past, else the latest one; None without data."""
+    found = months()
+    if wanted in found:
+        return wanted
+    today = dt.date.today().strftime("%Y-%m")
+    return next((m for m in found if m >= today), found[-1] if found else None)
+
+
+def month_bounds(month):
+    """(first day, last day) of a "YYYY-MM" month: the period of the monthly calculations."""
+    first = dt.date.fromisoformat(month + "-01")
     return first, (first.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
 
 
-def pairing_details(ids):
-    """{pairing id: full detail (duties and legs)} for the given ids."""
-    ids, found = list(ids), {}
+def pairing_details(keys):
+    """{trip key: full detail (duties and legs) of its pairing in the bid month of the trip}."""
+    keys, found, cache = list(keys), {}, {}
     conn = bid_connect()
     try:
-        for i in range(0, len(ids), 400):
-            chunk = ids[i:i + 400]
-            rows = conn.execute(f"SELECT {PAIRINGS.n('pairing_id')} AS id, {PAIRINGS.n('detail')} AS detail FROM {PAIRINGS.name} "
-                                f"WHERE {PAIRINGS.n('pairing_id')} IN ({','.join('?' * len(chunk))})", chunk).fetchall()
-            found.update({r["id"]: json.loads(r["detail"]) for r in rows})
+        for key in keys:
+            row = conn.execute(f"SELECT {ROWS.n('bid_month')} FROM {ROWS.name} WHERE {ROWS.n('trip_key')}=? LIMIT 1",
+                               (key,)).fetchone()
+            if not row:
+                continue
+            ident = (key.partition("|")[0], row[0])
+            if ident not in cache:
+                detail = conn.execute(f"SELECT {PAIRINGS.n('detail')} FROM {PAIRINGS.name} WHERE {PAIRINGS.n('pairing_id')}=? "
+                                      f"AND {PAIRINGS.n('bid_month')}=?", ident).fetchone()
+                cache[ident] = json.loads(detail[0]) if detail else None
+            found[key] = cache[ident]
     finally:
         conn.close()
     return found
 
 
-def blocking_averages():
-    """{position: blocking average in hours}, as read from the last imported PDF."""
+def blocking_averages(month):
+    """{position: blocking average in hours} of one bid month."""
     conn = bid_connect()
     try:
-        return {r[0]: r[1] for r in conn.execute(f"SELECT {TARGETS.n('position')}, {TARGETS.n('blocking_avg')} FROM {TARGETS.name}")}
+        return {r[0]: r[1] for r in conn.execute(
+            f"SELECT {TARGETS.n('position')}, {TARGETS.n('blocking_avg')} FROM {TARGETS.name} "
+            f"WHERE {TARGETS.n('bid_month')}=?", (month,))}
     finally:
         conn.close()
 
@@ -219,7 +245,6 @@ def monthly_payload():
         trip["win_start"], trip["win_end"] = windows.get(r["trip_key"], (None, None))
         trips.append(trip)
     return {"trips": trips, "details": monthly["details"], "highlight_color": catalog.load_pairings()[0]["highlight_color"],
-            "month": [d.isoformat() for d in month_bounds() or ()] or None,
             "config_error": error, "last_upload": last}
 
 
@@ -255,23 +280,23 @@ def pairings_payload():
     options, error = catalog.load_pairings()
     conn = bid_connect()
     try:
-        rows = conn.execute(f"SELECT {PAIRINGS.n('summary')} AS summary FROM {PAIRINGS.name} "
-                            f"ORDER BY {PAIRINGS.n('sequence')}").fetchall()
+        rows = conn.execute(f"SELECT {PAIRINGS.n('summary')} AS summary, {PAIRINGS.n('bid_month')} AS month FROM {PAIRINGS.name} "
+                            f"ORDER BY {PAIRINGS.n('bid_month')}, {PAIRINGS.n('sequence')}").fetchall()
         last = _last_upload(conn)
     finally:
         conn.close()
-    return {"pairings": [json.loads(r["summary"]) for r in rows], "details": options["details"],
+    return {"pairings": [dict(json.loads(r["summary"]), month=r["month"]) for r in rows], "details": options["details"],
             "group_labels": options["group_labels"], "pay_scale": options["pay_scale"],
             "highlight_color": options["highlight_color"],
             "config_error": error, "last_upload": last}
 
 
-def pairing_detail(pairing_id):
-    """Full detail of one pairing (duties and legs). None if unknown."""
+def pairing_detail(pairing_id, month):
+    """Full detail of one pairing (duties and legs) of a bid month. None if unknown."""
     conn = bid_connect()
     try:
         row = conn.execute(f"SELECT {PAIRINGS.n('detail')} AS detail FROM {PAIRINGS.name} "
-                           f"WHERE {PAIRINGS.n('pairing_id')}=?", (pairing_id,)).fetchone()
+                           f"WHERE {PAIRINGS.n('pairing_id')}=? AND {PAIRINGS.n('bid_month')}=?", (pairing_id, month)).fetchone()
     finally:
         conn.close()
     return json.loads(row["detail"]) if row else None

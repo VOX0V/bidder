@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}Security · bidder{% endblock %}
-{% block content %}<h2>Security log</h2>
+{% block content %}{% include '_admin_tabs.html' %}<h2>Security log</h2>
 <div class="card"><form method="get" action="{{ url_for('security.index') }}"><div class="grid"><div class="field"><label for="event">Filter by event</label><input id="event" name="event" value="{{ event_filter }}" maxlength="64" placeholder="login_failure, csrf_failure, account_create…"></div></div>
 <button class="btn">Filter</button> <a class="btn secondary" href="{{ url_for('security.index') }}">Show all</a></form>
 <p class="muted">Last 300 events, times in UTC. Retention: {{ retention }} days. No password or token is recorded.</p></div>

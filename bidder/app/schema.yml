@@ -57,15 +57,17 @@ tables:
       - {position: 37, key: leg_block, name: leg_block, type: integer, label: "Leg block", kind: duration}
       - {position: 38, key: leg_ground, name: leg_ground, type: integer, label: "Ground time", kind: duration}
       - {position: 39, key: leg_credit, name: leg_credit, type: integer, label: "Leg credit", kind: duration}
+      - {position: 40, key: bid_month, name: bid_month, type: text, note: "YYYY-MM of the bid package; importing a month replaces that month only"}
 
   pairings:
     database: bid
     name: pairings
     columns:
-      - {position: 1, key: pairing_id, name: pairing_id, type: text, primary_key: true, note: "trip id, one row per pairing"}
+      - {position: 1, key: pairing_id, name: pairing_id, type: text, note: "trip id, one row per pairing and bid month"}
       - {position: 2, key: sequence, name: sequence, type: integer, note: "order of the pairings in the PDF"}
       - {position: 3, key: summary, name: summary, type: text, note: "JSON: data of the card in the Pairings tab"}
       - {position: 4, key: detail, name: detail, type: text, note: "JSON: data of the details window (duties and legs)"}
+      - {position: 5, key: bid_month, name: bid_month, type: text, note: "YYYY-MM of the bid package"}
 
   uploads:
     database: bid
@@ -104,8 +106,9 @@ tables:
     database: bid
     name: bid_targets
     columns:
-      - {position: 1, key: position, name: position, type: text, primary_key: true, note: "CA or FO"}
+      - {position: 1, key: position, name: position, type: text, note: "CA or FO"}
       - {position: 2, key: blocking_avg, name: blocking_avg, type: real, note: "blocking average of the bid package, in hours"}
+      - {position: 3, key: bid_month, name: bid_month, type: text, note: "YYYY-MM of the bid package"}
 
   user_prefs:
     database: user
@@ -114,6 +117,13 @@ tables:
       - {position: 1, key: id, name: id, type: integer, primary_key: true, note: "always 1: one row per user"}
       - {position: 2, key: min_gap, name: min_gap_minutes, type: integer, note: "minimum time between two pairings, in minutes"}
       - {position: 3, key: position, name: position, type: text, note: "CA or FO"}
+
+  vac_days:
+    database: user
+    name: vac_days
+    columns:
+      - {position: 1, key: day, name: day, type: text, primary_key: true, note: "YYYY-MM-DD, one type per day"}
+      - {position: 2, key: type, name: type, type: text, note: "code of vacation.types in fields.yml"}
 
   pairing_marks:
     database: user

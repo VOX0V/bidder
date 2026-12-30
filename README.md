@@ -1,15 +1,15 @@
-# bidder 0.9
+# bidder 0.16
 
 Web application that imports a bid package PDF into a shared database and shows it as a monthly
 table and as a data table (one row per leg), with trip filters and a per-user trip selection panel.
 
-- **Monthly tab** (home page): a calendar of the bid month, one column per day. Each trip is a band covering its days; bands are
+- **Monthly tab** (home page): every month, one below the other, one column per day. Each trip is a band covering its days; bands are
   packed into as few lines as possible. Filters: minimum credit, maximum duty, destination, number of days, weekday, layover only,
   USA only. Click a band to see the trip (summary, legs, original text) and use the star to add it to your selection; selected
   trips are highlighted. The band text (`monthly.band`) and the way details open (`monthly.details`: `popup` or `panel`) are set
   in the fields YAML. Click a day in the header to mark it OFF (or ON again): the day is saved per user, shown in red, and every
   trip that touches an OFF day is hidden. A band is placed at the trip start date and covers as many days as the trip has.
-- **Data tab**: one row per leg; every row carries its trip, day and duty-period data. No filters. Click the star to add a trip
+- **Upload tab**: one row per leg; every row carries its trip, day and duty-period data. No filters. Click the star to add a trip
   to your selection. "Export xlsx" downloads every row with the same columns, labels and order (durations as Excel times, `[h]:mm`).
 - **Selection tab**: your saved trips with total credit, block and duty, and a CSV export. Selections are stored per user
   (`users/<username>/<username>_bid.db`) and survive a purge or a new import (matched by trip ID and date).
@@ -28,11 +28,12 @@ table and as a data table (one row per leg), with trip filters and a per-user tr
   in the Monthly view. My account also sets the minimum time between pairings used by Monthly when a pairing is selected.
 - **Database schema**: every table and column of `bid.db` is defined in `app/schema.yml` (position, key, real name, type).
   The code and `fields.yml` use the keys; the real column names can be renamed in the file (then delete `bid.db` and import the PDF again).
-- **Administration** (admins only): import a bid package PDF (one row per leg and per operating date), purge the data, edit the imported fields (YAML: choose, rename, order).
+- **Vac tab**: per user, a date and a vacation type (`vacation.types` in `fields.yml`), shown on the Monthly calendar.
+- **Administration** (admins only): import a bid package PDF on the Upload page (one row per leg and per operating date; imports add up, one month each), purge the data, edit the imported fields (YAML: choose, rename, order).
 - **Accounts**: login, roles (admin/user), account management and security log, following the Logger 0.5.1 security model.
 - **Status API**: `GET /api/status` on a separate port (disabled by default).
 
-The PDF file is never part of the application, the repository or the image: you import it yourself from the Admin page.
+The PDF file is never part of the application, the repository or the image: you import it yourself from the Upload page.
 
 ## Ports
 

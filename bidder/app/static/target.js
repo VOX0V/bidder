@@ -1,9 +1,9 @@
-/* Target bar shared by the Pairings and Monthly pages: figures of the selected pairings inside the calendar month of the bid package.
+/* Target bar shared by the Pairings and Monthly pages: figures of the selected pairings inside the month chosen in the Filters bar.
    Computed by the server (/api/summary); refreshed when the Monthly page changes the selection. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var timer = null;
+  var timer = null, latest = 0;
 
   function hours(minutes) { return window.bidder.minutes(minutes); }
   function money(value) { return value == null ? "n/a" : "$" + value.toFixed(2); }
@@ -38,12 +38,14 @@
   }
 
   function load() {
-    fetch("/api/summary", { credentials: "same-origin" })
+    var ticket = ++latest, box = $("f-month");
+    fetch("/api/summary?month=" + encodeURIComponent(box ? box.value : ""), { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
-      .then(show)
+      .then(function (d) { if (ticket === latest) show(d); })
       .catch(function () { $("target").hidden = true; });
   }
 
   document.addEventListener("bidder:selection", function () { clearTimeout(timer); timer = setTimeout(load, 200); });
+  document.addEventListener("bidder:month", load);
   load();
 })();

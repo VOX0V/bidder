@@ -44,6 +44,9 @@ HEADER = """# bidder: fields imported and shown in the data tab (one row per leg
 #   pay_scale         : optional, per pay value (credit, duty, day, tafb): red and green = the amounts shown in red and in green
 #                       (colors in between are interpolated). Without it, the lowest and the highest of the pairings shown are used.
 #                       Example:  pay_scale: { credit: { red: 80, green: 140 } }
+#
+# vacation: types of the Vac tab. Optional.
+#   types : list of { code, color (#rrggbb), credit (hours, optional; not used by any calculation yet) }
 """
 
 MONTHLY_DEFAULT = {"band": ["trip_id"], "details": "popup", "target_margin": 2.5}
@@ -55,6 +58,43 @@ PAIRINGS_DEFAULT = {"details": "popup", "deadhead_prefixes": ["AC_", "QK_"], "hi
 PAY_VALUES = ("credit", "duty", "day", "tafb")
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
 PREFIX_RE = re.compile(r"[A-Za-z0-9_]{1,20}")
+
+
+# Vacation types of the Vac tab. credit (hours) is reserved: not used by any calculation yet.
+VACATION_DEFAULT = {"types": [{"code": c, "color": "#ff9800", "credit": None} for c in ("VAC", "STT", "SDO", "GDO")]}
+VAC_CODE_RE = re.compile(r"[A-Za-z0-9_]{1,10}")
+
+
+def _parse_vacation(raw):
+    """Return (vacation options, errors)."""
+    if raw is None:
+        return {"types": [dict(t) for t in VACATION_DEFAULT["types"]]}, []
+    error = ["vacation.types: a list of {code, color, credit} is expected (code: 10 characters at most, color like #ff9800, "
+             "credit: optional number of hours)."]
+    if not isinstance(raw, dict) or set(raw) - {"types"} or not isinstance(raw.get("types"), list) or not raw["types"]:
+        return None, error
+    types, seen = [], set()
+    for item in raw["types"]:
+        if not isinstance(item, dict) or set(item) - {"code", "color", "credit"}:
+            return None, error
+        code, color, credit = item.get("code"), item.get("color", "#ff9800"), item.get("credit")
+        if not isinstance(code, str) or not VAC_CODE_RE.fullmatch(code) or code in seen \
+                or not isinstance(color, str) or not COLOR_RE.fullmatch(color) \
+                or (credit is not None and (not _number(credit) or not 0 <= credit <= 1000)):
+            return None, error
+        seen.add(code)
+        types.append({"code": code, "color": color, "credit": credit})
+    return {"types": types}, []
+
+
+def load_vacation():
+    """Return (vacation options, error message or None). An invalid file falls back to the defaults."""
+    text = read_yaml_text()
+    _cfg, errors = parse_config(text)
+    if errors:
+        return _parse_vacation(None)[0], " ".join(errors)
+    data = yaml.safe_load(text) or {}
+    return _parse_vacation(data.get("vacation"))[0], None
 
 
 def default_yaml():
@@ -79,6 +119,11 @@ def default_yaml():
     out.append("  group_labels:")
     for n, label in PAIRINGS_DEFAULT["group_labels"].items():
         out.append(f"    {n}: {json.dumps(label, ensure_ascii=False)}")
+    out.append("")
+    out.append("vacation:")
+    out.append("  types:")
+    for item in VACATION_DEFAULT["types"]:
+        out.append(f"    - {{ code: {item['code']}, color: \"{item['color']}\", credit: null }}")
     out.append("")
     return "\n".join(out)
 
@@ -171,11 +216,11 @@ def parse_config(text):
         return None, [f"Invalid YAML: {exc}"]
     if data is None:
         data = {}
-    if not isinstance(data, dict) or set(data) - {"fields", "monthly", "pairings"}:
-        return None, ["The root must be a mapping with the keys fields and, optionally, monthly and pairings."]
+    if not isinstance(data, dict) or set(data) - {"fields", "monthly", "pairings", "vacation"}:
+        return None, ["The root must be a mapping with the keys fields and, optionally, monthly, pairings and vacation."]
     _monthly, monthly_errors = _parse_monthly(data.get("monthly"))
     _pairings, pairings_errors = _parse_pairings(data.get("pairings"))
-    monthly_errors = monthly_errors + pairings_errors
+    monthly_errors = monthly_errors + pairings_errors + _parse_vacation(data.get("vacation"))[1]
     items = data.get("fields")
     if items is None:
         return (None, monthly_errors) if monthly_errors else (_default_cfg(), [])

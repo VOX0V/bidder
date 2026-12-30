@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}Account · bidder{% endblock %}
-{% block content %}<h2>{% if account %}Edit account{% else %}New account{% endif %}</h2>
+{% block content %}{% include '_admin_tabs.html' %}<h2>{% if account %}Edit account{% else %}New account{% endif %}</h2>
 <div class="card"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="grid">
 <div class="field"><label for="username">Username</label>{% if account %}<input id="username" value="{{ account.username }}" readonly>{% else %}<input id="username" name="username" required pattern="[A-Za-z0-9_\-]{3,32}" title="3 to 32 characters: letters, digits, _ or -">{% endif %}</div>
 <div class="field"><label for="password">{% if account %}New password{% else %}Password{% endif %}</label><input id="password" type="password" name="password" {% if not account %}required{% endif %} autocomplete="new-password" placeholder="{% if account %}leave empty to keep unchanged{% else %}At least 15 characters{% endif %}"></div>

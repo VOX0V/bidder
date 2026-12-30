@@ -1,5 +1,9 @@
-{% extends "base.html" %}{% block title %}Data · bidder{% endblock %}
+{% extends "base.html" %}{% block title %}Upload · bidder{% endblock %}
 {% block content %}
+{% if g.role == 'admin' %}<div class="card"><h3>Import a bid package PDF</h3>
+<p class="muted">Adds the month of the file; importing a month again replaces that month only. Users' saved selections are kept.</p>
+<form method="post" action="{{ url_for('admin.import_file') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="file">File</label><input id="file" type="file" name="file" accept=".pdf,application/pdf" required></div><button class="btn">Import</button></form></div>{% endif %}
 <div class="bar"><span id="counts" class="muted"></span><span class="muted">Source: <span id="source">none</span></span>
   <span><a class="btn secondary" href="{{ url_for('main.data_export') }}">Export xlsx</a> <a href="{{ url_for('main.selection_page') }}">Selected trips: <strong id="sel-count">0</strong></a></span></div>
 <p id="msg" role="status" class="muted"></p>

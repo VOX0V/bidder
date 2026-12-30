@@ -67,6 +67,7 @@
 
   /* the filters of the Pairings bar */
   function passes(p) {
+    if (p.month !== $("f-month").value) return false;
     var from = $("f-report").value;
     if (from !== "" && p.report && toMinutes(p.report) < Number(from) * 60) return false;
     if ($("f-hide-dh").checked && p.dh) return false;
@@ -171,7 +172,7 @@
       list.appendChild(el("h3", "p-sep", groupLabel(n)));
       group.forEach(function (i) { list.appendChild(bar(i.p, i.pr, ranges)); });
     });
-    $("counts").textContent = items.length + " of " + all.length + " pairings";
+    $("counts").textContent = items.length + " of " + all.filter(function (p) { return p.month === $("f-month").value; }).length + " pairings";
     $("pay-hint").hidden = pay.hourly_rate != null && pay.tax_percent != null;
     $("fx-hint").hidden = pay.exchange_rate != null || !all.some(function (p) { return p.meals_us; });
     if (!all.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
@@ -265,7 +266,7 @@
     $("detail-msg").textContent = "Loading\u2026";
     ["detail-summary", "detail-occurrences", "detail-duties"].forEach(function (n) { $(n).replaceChildren(); });
     $("detail-close").focus();
-    fetch("/api/pairing?id=" + encodeURIComponent(id), { credentials: "same-origin" })
+    fetch("/api/pairing?id=" + encodeURIComponent(id) + "&month=" + encodeURIComponent($("f-month").value), { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
       .then(function (d) { fill(id, d); })
       .catch(function () { if (openId === id) $("detail-msg").textContent = "Could not load the pairing."; });

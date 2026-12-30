@@ -11,16 +11,25 @@ main_bp = Blueprint("main", __name__)
 PAIRING_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,32}")
 
 
+MONTH_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+
+
+def _month_choice():
+    """Choices of the month selector of the Filters bar."""
+    saved = userdata.filters().get("month")
+    return {"months": [(m, bids.month_label(m)) for m in bids.months()], "month": bids.pick_month(saved)}
+
+
 @main_bp.route("/")
 @login_required
 def home():
-    return render_template("monthly.html")
+    return render_template("monthly.html", **_month_choice())
 
 
 @main_bp.route("/pairings")
 @login_required
 def pairings_page():
-    return render_template("pairings.html")
+    return render_template("pairings.html", **_month_choice())
 
 
 @main_bp.route("/api/pairings")
@@ -39,7 +48,10 @@ def api_pairing():
     pairing_id = request.args.get("id", "")
     if not PAIRING_ID_RE.fullmatch(pairing_id):
         return jsonify({"error": "Invalid pairing id."}), 400
-    detail = bids.pairing_detail(pairing_id)
+    month = request.args.get("month", "")
+    if not MONTH_RE.fullmatch(month):
+        return jsonify({"error": "Invalid month."}), 400
+    detail = bids.pairing_detail(pairing_id, month)
     if detail is None:
         return jsonify({"error": "Pairing not found."}), 404
     return jsonify(detail)
@@ -69,6 +81,8 @@ def api_monthly():
     payload["marks"] = userdata.marks()
     payload["min_gap"] = userdata.prefs()["min_gap"]
     payload["position"] = userdata.prefs()["position"]
+    payload["vac"] = userdata.vac_days()
+    payload["vac_types"] = catalog.load_vacation()[0]["types"]
     payload["filters"] = userdata.filters()
     return jsonify(payload)
 
@@ -166,15 +180,17 @@ def api_selection_bulk():
 @login_required
 def api_suggest():
     position = userdata.prefs()["position"]
-    monthly = bids.monthly_payload()
-    average = monthly["blocking_avg"].get(position)
+    month = bids.pick_month(userdata.filters().get("month"))
+    average = bids.blocking_averages(month).get(position) if month else None
     if position is None:
         return jsonify({"error": "Set your position in My account to get a suggestion."}), 400
     if average is None:
         return jsonify({"error": "No blocking average for your position: import the bid package PDF again."}), 400
-    margin = monthly["target_margin"]
+    margin = catalog.load_monthly()[0]["target_margin"]
+    trips = [t for t in bids.monthly_payload()["trips"] if (t["trip_start"] or "").startswith(month)]
+    keys = {t["trip_key"] for t in trips}
     rules, rules_error = suggest.load_rules()
-    result = suggest.compute(monthly["trips"], userdata.selected_keys(), userdata.off_days(), userdata.marks(),
+    result = suggest.compute(trips, [k for k in userdata.selected_keys() if k in keys], userdata.off_days(), userdata.marks(),
                              userdata.prefs()["min_gap"], round((average - margin) * 60), round((average + margin) * 60), rules)
     result["rules_error"] = rules_error
     return jsonify(result)
@@ -194,13 +210,43 @@ def api_filters():
 @login_required
 def api_summary():
     position = userdata.prefs()["position"]
-    average = bids.blocking_averages().get(position) if position else None
-    bounds = bids.month_bounds()
-    if bounds is None:
-        return jsonify({"month": None, "position": position, "has_average": average is not None})
+    month = bids.pick_month(request.args.get("month"))
+    if month is None:
+        return jsonify({"month": None, "position": position, "has_average": False})
+    average = bids.blocking_averages(month).get(position) if position else None
+    first, last = bids.month_bounds(month)
     keys = userdata.selected_keys()
-    details = bids.pairing_details({k.partition("|")[0] for k in keys})
-    result = summary.compute(details, keys, bounds[0], bounds[1], userdata.pay_settings(), average,
+    result = summary.compute(bids.pairing_details(keys), keys, first, last, userdata.pay_settings(), average,
                              catalog.load_monthly()[0]["target_margin"])
     result.update(position=position, has_average=average is not None)
     return jsonify(result)
+
+
+@main_bp.route("/vac")
+@login_required
+def vac_page():
+    types = catalog.load_vacation()[0]["types"]
+    return render_template("vac.html", types=types)
+
+
+@main_bp.route("/api/vac")
+@login_required
+def api_vac():
+    return jsonify({"days": userdata.vac_days(), "types": catalog.load_vacation()[0]["types"]})
+
+
+@main_bp.route("/api/vac", methods=["POST"])
+@login_required
+def api_vac_set():
+    """{day, type}: an empty type removes the day."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid request."}), 400
+    code = body.get("type") or None
+    if code is not None and code not in [t["code"] for t in catalog.load_vacation()[0]["types"]]:
+        return jsonify({"error": "Unknown vacation type."}), 400
+    try:
+        userdata.set_vac([body.get("day")], code)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"saved": True})

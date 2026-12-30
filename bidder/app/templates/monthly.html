@@ -1,8 +1,7 @@
 {% extends "base.html" %}{% block title %}Monthly · bidder{% endblock %}
-{% block under_filters %}<h2 id="mt-title" class="monthbar"></h2>{% endblock %}
 {% block content %}
 <p id="msg" role="status" class="muted"></p>
-<div id="mt-scroll" class="mt-scroll" hidden><div id="mt-inner" class="mt-inner"><div id="mt-head" class="mt-head"></div><div id="mt-body" class="mt-body"></div></div></div>
+<div id="mt-months"></div>
 <div id="detail" class="detail" data-mode="popup" hidden>
   <div class="detail-box" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <div class="detail-top"><h3 id="detail-title"></h3>

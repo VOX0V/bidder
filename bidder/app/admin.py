@@ -21,16 +21,17 @@ def import_file():
     file = request.files.get("file")
     if not file or not file.filename:
         flash("Choose a PDF file.")
-        return redirect(url_for("admin.index"))
+        return redirect(url_for("main.data_page"))
     try:
-        trips, rows, notes = bids.import_pdf(file.read(), file.filename, g.username)
+        month, trips, rows, notes = bids.import_pdf(file.read(), file.filename, g.username)
     except Exception as exc:
         log_event("bid_import", "error", target=file.filename)
         flash(safe_message(exc))
-        return redirect(url_for("admin.index"))
+        return redirect(url_for("main.data_page"))
     log_event("bid_import", target=file.filename, reason=f"{trips} trips, {rows} rows")
-    flash(f"Import complete: {trips} trips, {rows} rows." + (" Check: " + "; ".join(notes) + "." if notes else ""))
-    return redirect(url_for("admin.index"))
+    flash(f"Import complete for {bids.month_label(month)}: {trips} trips, {rows} rows."
+          + (" Check: " + "; ".join(notes) + "." if notes else ""))
+    return redirect(url_for("main.data_page"))
 
 
 @admin_bp.route("/purge", methods=["POST"])

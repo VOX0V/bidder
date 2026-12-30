@@ -13,15 +13,16 @@
   <nav>
     <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ asset('logo.svg') }}" alt="" width="24" height="24"><span>bidder</span>{% if g.user %}<small>v{{ config.APP_VERSION }}</small>{% endif %}</a>
     {% if g.user %}
+    <a href="{{ url_for('main.data_page') }}"{% if request.endpoint == 'main.data_page' %} aria-current="page"{% endif %}>Upload</a>
     <a href="{{ url_for('main.pairings_page') }}"{% if request.endpoint == 'main.pairings_page' %} aria-current="page"{% endif %}>Pairings</a>
     <a href="{{ url_for('main.home') }}"{% if request.endpoint == 'main.home' %} aria-current="page"{% endif %}>Monthly</a>
-    <a href="{{ url_for('main.data_page') }}"{% if request.endpoint == 'main.data_page' %} aria-current="page"{% endif %}>Data</a>
     <a href="{{ url_for('main.selection_page') }}"{% if request.endpoint == 'main.selection_page' %} aria-current="page"{% endif %}>Selection</a>
-    {% if g.role == 'admin' %}<a href="{{ url_for('admin.index') }}">Admin</a><a href="{{ url_for('accounts.list_view') }}">Accounts</a><a href="{{ url_for('security.index') }}">Security</a>{% endif %}
+    <a href="{{ url_for('main.vac_page') }}"{% if request.endpoint == 'main.vac_page' %} aria-current="page"{% endif %}>Vac</a>
     {% endif %}
   </nav>
   <nav>
     {% if g.user %}
+    {% if g.role == 'admin' %}<a href="{{ url_for('admin.index') }}"{% if request.blueprint in ('admin', 'security') or (request.blueprint == 'accounts' and '.me' not in request.endpoint) %} aria-current="page"{% endif %}>Admin</a>{% endif %}
     <a href="{{ url_for('accounts.me') }}">{{ g.username }}{% if g.role == 'admin' %} (admin){% endif %}</a>
     <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linklike" type="submit">Sign out</button></form>
     {% endif %}
@@ -29,7 +30,6 @@
 </header>
 {% set shared_bars = g.user and request.endpoint in ('main.home', 'main.pairings_page') %}
 {% if shared_bars %}{% include '_filters.html' %}{% endif %}
-{% block under_filters %}{% endblock %}
 {% if shared_bars %}{% include '_target.html' %}{% endif %}
 <main>
 {% for message in get_flashed_messages() %}<div class="flash">{{ message }}</div>{% endfor %}

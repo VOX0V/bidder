@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}Fields · bidder{% endblock %}
-{% block content %}
+{% block content %}{% include '_admin_tabs.html' %}
 <div class="page-head"><h2>Fields (YAML)</h2><a class="btn secondary" href="{{ url_for('admin.index') }}">Back to admin</a></div>
 <div class="card"><form method="post" action="{{ url_for('admin.fields') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <div class="field"><label for="yaml">fields.yml</label><textarea id="yaml" name="yaml" class="code" spellcheck="false">{{ yaml_text }}</textarea></div>

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16
+- Navigation: "Data" is renamed "Upload" and comes first; Accounts and Security are tabs of Admin, which moved to the right.
+- The PDF import moved from Admin to the Upload page (admins only).
+- Imports now add up: importing a month replaces that month only. Blocking averages are kept per month.
+- Filters bar: new month selector. The Target bar and the Pairings page follow it.
+- Monthly: every month of the years with data, one below the other; a trip crossing a month end continues in the next month.
+- New Vac tab (per user): one date and a type (VAC, STT, SDO, GDO), shown in orange on Monthly. Types and colors are in
+  `fields.yml` (`vacation.types`); `credit` is reserved and not used yet. No effect on calculations or filtering.
+- Fixed: `/api/suggest` read values that the Monthly data no longer contained.
+- Before starting: delete `bid.db` (new columns), then import each PDF again.
+
 ## 0.15
 - Pairings: the cards are replaced by one bar per pairing. High and Hide buttons at the right of each bar (none pressed = Normal) set the same
   marks as the popup, used by the Monthly view.

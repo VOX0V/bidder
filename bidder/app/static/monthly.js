@@ -1,10 +1,10 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var DAY_W = 46, LANE_H = 26, MAX_DAYS = 124;
+  var DAY_W = 46, LANE_H = 26;
   var DOW = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], monthFirst = null, monthLast = null, preview = new Set(), axis = null, openKey = null, openDay = null, lastFocus = null;
+  var trips = [], selected = new Set(), offDays = new Set(), marks = {}, minGap = null, selTrips = [], vac = {}, vacColors = {}, preview = new Set(), months = [], openKey = null, openDay = null, lastFocus = null;
 
   function dayNumber(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -75,92 +75,113 @@
     return true;
   }
 
-  /* ---- time axis: from the first day of the earliest month to the end of the last band ---- */
+  /* ---- calendar: every month of the years that have data, one below the other ---- */
 
-  function buildAxis() {
-    var dated = trips.filter(function (t) { return t.start != null; });
-    if (!dated.length) return null;
-    var minStart = Math.min.apply(null, dated.map(function (t) { return t.start; }));
-    var maxEnd = Math.max.apply(null, dated.map(function (t) { return t.start + t.span - 1; }));
-    var d = dateOf(minStart);
-    var first = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 86400000;
-    var lastOfMonth = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0) / 86400000;
-    return { first: first, n: Math.min(MAX_DAYS, Math.max(maxEnd, lastOfMonth) - first + 1) };
+  function buildMonths() {
+    var years = new Set();
+    trips.forEach(function (t) {
+      if (t.start == null) return;
+      years.add(dateOf(t.start).getUTCFullYear());
+      years.add(dateOf(t.start + t.span - 1).getUTCFullYear());
+    });
+    Object.keys(vac).forEach(function (day) { years.add(Number(day.slice(0, 4))); });
+    var box = $("mt-months");
+    box.replaceChildren();
+    months = [];
+    Array.from(years).sort().forEach(function (year) {
+      for (var m = 0; m < 12; m++) {
+        var month = { first: Date.UTC(year, m, 1) / 86400000, n: new Date(Date.UTC(year, m + 1, 0)).getUTCDate() };
+        box.appendChild(el("h2", "mt-month-title", MONTHS[m] + " " + year));
+        var scroll = el("div", "mt-scroll"), inner = el("div", "mt-inner");
+        month.head = el("div", "mt-head");
+        month.body = el("div", "mt-body");
+        inner.appendChild(month.head); inner.appendChild(month.body);
+        scroll.appendChild(inner); box.appendChild(scroll);
+        months.push(month);
+      }
+    });
+  }
+
+  function setVacColor(node, n) {
+    var code = vac[dayText(n)];
+    if (!code) return null;
+    node.classList.add("vac");
+    node.style.setProperty("--vac", vacColors[code] || "#ff9800");
+    return code;
   }
 
   function buildHead() {
-    var head = $("mt-head");
-    head.replaceChildren();
-    head.style.gridTemplateColumns = "repeat(" + axis.n + ", " + DAY_W + "px)";
-    for (var i = 0; i < axis.n; i++) {
-      var d = dateOf(axis.first + i), wd = d.getUTCDay();
-      let n = axis.first + i;
-      var cell = el("button", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (d.getUTCDate() === 1 ? " m1" : "") + (offDays.has(n) ? " off" : ""));
-      cell.type = "button";
-      cell.title = dayText(n) + (offDays.has(n) ? " (OFF)" : "");
-      cell.addEventListener("click", function () { openDayDialog(n, cell); });
-      cell.appendChild(el("span", null, DOW[wd]));
-      cell.appendChild(el("strong", null, two(d.getUTCDate())));
-      head.appendChild(cell);
-    }
-    var a = dateOf(axis.first), b = dateOf(axis.first + axis.n - 1);
-    var label = MONTHS[a.getUTCMonth()] + " " + a.getUTCFullYear();
-    if (b.getUTCMonth() !== a.getUTCMonth() || b.getUTCFullYear() !== a.getUTCFullYear()) {
-      label += " – " + MONTHS[b.getUTCMonth()] + " " + b.getUTCFullYear();
-    }
-    $("mt-title").textContent = label;
+    months.forEach(function (month) {
+      var head = month.head;
+      head.replaceChildren();
+      head.style.gridTemplateColumns = "repeat(" + month.n + ", " + DAY_W + "px)";
+      for (var i = 0; i < month.n; i++) {
+        let n = month.first + i;
+        var d = dateOf(n), wd = d.getUTCDay();
+        let cell = el("button", "mt-day" + (wd === 0 || wd === 6 ? " we" : "") + (offDays.has(n) ? " off" : ""));
+        cell.type = "button";
+        cell.title = dayText(n) + (offDays.has(n) ? " (OFF)" : "");
+        cell.addEventListener("click", function () { openDayDialog(n, cell); });
+        cell.appendChild(el("span", null, DOW[wd]));
+        cell.appendChild(el("strong", null, two(d.getUTCDate())));
+        var code = setVacColor(cell, n);
+        if (code) { cell.appendChild(el("span", "mt-vac", code)); cell.title += " (" + code + ")"; }
+        head.appendChild(cell);
+      }
+    });
   }
 
-  /* ---- bands, packed into as few lines as possible ---- */
+  /* ---- bands, packed into as few lines as possible; a trip crossing a month end is shown in both months ---- */
+
+  function band(t, month) {
+    var from = Math.max(t.start, month.first), to = Math.min(t.start + t.span, month.first + month.n);
+    var node = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : "") +
+      (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : "") +
+      (t.ghost ? " ghost" : "") + (preview.has(t.trip_key) ? " prev" : "") +
+      (t.start < month.first ? " cont-l" : "") + (t.start + t.span > to ? " cont-r" : ""), t.label);
+    node.type = "button";
+    node.title = t.trip_id + " · " + t.trip_start + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : "");
+    node.style.left = ((from - month.first) * DAY_W + 1) + "px";
+    node.style.width = ((to - from) * DAY_W - 2) + "px";
+    node.style.height = (LANE_H - 4) + "px";
+    if (t.ghost) { node.disabled = true; node.tabIndex = -1; }
+    else node.addEventListener("click", function () { openDetail(t.trip_key, node); });
+    return node;
+  }
 
   function render() {
-    var body = $("mt-body");
-    body.replaceChildren();
-    var placed = trips.filter(function (t) { return t.start != null && t.start - axis.first < axis.n; });
+    var placed = trips.filter(function (t) { return t.start != null; });
     var matching = placed.filter(tripFilter);
     selTrips = trips.filter(function (t) { return selected.has(t.trip_key) && t.ws != null; });
     var offFree = matching.filter(function (t) { return !touchesOff(t); });
     var visible = offFree.filter(function (t) { return selected.has(t.trip_key) || marks[t.trip_id] !== "hide"; });
     visible.forEach(function (t) { t.ghost = !preview.has(t.trip_key) && tooClose(t); });
     visible.sort(function (a, b) { return (a.start - b.start) || (b.span - a.span) || (a.order - b.order); });
-    var laneEnd = [];
-    visible.forEach(function (t) {
-      var off = t.start - axis.first, lane = 0;
-      while (lane < laneEnd.length && laneEnd[lane] > off) lane++;
-      laneEnd[lane] = off + t.span;
-      t.lane = lane; t.off = off;
-    });
-    body.style.width = axis.n * DAY_W + "px";
-    body.style.height = (Math.max(1, laneEnd.length) * LANE_H + 4) + "px";
-    for (var i = 0; i < axis.n; i++) {
-      var wd = dateOf(axis.first + i).getUTCDay();
-      var col = el("div", "mt-col" + (wd === 0 || wd === 6 ? " we" : "") + (offDays.has(axis.first + i) ? " off" : ""));
-      col.style.left = i * DAY_W + "px";
-      col.style.width = DAY_W + "px";
-      body.appendChild(col);
-    }
-    [monthFirst, monthLast == null ? null : monthLast + 1].forEach(function (edge) {   /* red lines: the calculations stay between them */
-      if (edge == null || edge < axis.first || edge - axis.first > axis.n) return;
-      var line = el("div", "mt-month");
-      line.style.left = Math.max(0, (edge - axis.first) * DAY_W - 1) + "px";
-      body.appendChild(line);
-    });
-    visible.forEach(function (t) {
-      var band = el("button", "mt-band" + (selected.has(t.trip_key) ? " sel" : "") +
-        (marks[t.trip_id] === "highlight" ? " hl" : "") + (marks[t.trip_id] === "hide" ? " hid" : "") +
-        (t.ghost ? " ghost" : "") + (preview.has(t.trip_key) ? " prev" : ""), t.label);
-      band.type = "button";
-      band.title = t.trip_id + " · " + t.trip_start + (t.trip_end && t.trip_end !== t.trip_start ? " → " + t.trip_end : "");
-      band.style.left = (t.off * DAY_W + 1) + "px";
-      band.style.width = (Math.min(t.span, axis.n - t.off) * DAY_W - 2) + "px";
-      band.style.top = (t.lane * LANE_H + 2) + "px";
-      band.style.height = (LANE_H - 4) + "px";
-      if (t.ghost) { band.disabled = true; band.tabIndex = -1; }
-      else band.addEventListener("click", function () { openDetail(t.trip_key, band); });
-      body.appendChild(band);
+    months.forEach(function (month) {
+      var body = month.body, laneEnd = [], end = month.first + month.n;
+      body.replaceChildren();
+      body.style.width = month.n * DAY_W + "px";
+      for (var i = 0; i < month.n; i++) {
+        var n = month.first + i, wd = dateOf(n).getUTCDay();
+        var col = el("div", "mt-col" + (wd === 0 || wd === 6 ? " we" : "") + (offDays.has(n) ? " off" : ""));
+        col.style.left = i * DAY_W + "px";
+        col.style.width = DAY_W + "px";
+        setVacColor(col, n);
+        body.appendChild(col);
+      }
+      visible.forEach(function (t) {                        /* sorted by start: continuing trips come first */
+        if (t.start >= end || t.start + t.span <= month.first) return;
+        var from = Math.max(t.start, month.first), lane = 0;
+        while (lane < laneEnd.length && laneEnd[lane] > from) lane++;
+        laneEnd[lane] = t.start + t.span;
+        var node = band(t, month);
+        node.style.top = (lane * LANE_H + 2) + "px";
+        body.appendChild(node);
+      });
+      body.style.height = (Math.max(1, laneEnd.length) * LANE_H + 4) + "px";
     });
     var skipped = trips.length - placed.length;
-    if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date or outside the displayed range.";
+    if (skipped > 0) $("msg").textContent = skipped + " trip(s) cannot be placed: no valid start date.";
   }
 
   /* ---- suggestion preview: the Suggest button is removed from the page for now; the server side (/api/suggest, suggest.yml) is kept ---- */
@@ -306,7 +327,8 @@
     payload.selected.forEach(function (k) { selected.add(k); });
     marks = payload.marks || {};
     minGap = payload.min_gap || null;
-    if (payload.month) { monthFirst = dayNumber(payload.month[0]); monthLast = dayNumber(payload.month[1]); }
+    vac = payload.vac || {};
+    (payload.vac_types || []).forEach(function (t) { vacColors[t.code] = t.color; });
     if (payload.highlight_color) document.documentElement.style.setProperty("--hl", payload.highlight_color);
     (payload.off_days || []).forEach(function (day) { var n = dayNumber(day); if (n != null) offDays.add(n); });
     if (payload.config_error) $("msg").textContent = "The configuration is invalid; defaults are used. " + payload.config_error;
@@ -319,13 +341,8 @@
       if (t.ws == null || t.we == null) t.ws = t.we = null;
       return t;
     });
-    axis = buildAxis();
-    if (!axis) {
-      if (!trips.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
-      else $("msg").textContent = "No trip has a valid start date.";
-      return;
-    }
-    $("mt-scroll").hidden = false;
+    buildMonths();
+    if (!trips.length) $("msg").textContent = "No data. An administrator can import a bid package PDF.";
     buildHead();
     render();
     window.bidderFilters.onChange(render);
